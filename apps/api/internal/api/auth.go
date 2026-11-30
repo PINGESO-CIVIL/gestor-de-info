@@ -4,12 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
+	"github.com/MicahParks/jwkset"
 	"github.com/MicahParks/keyfunc/v3"
 	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/time/rate"
 )
+
+const TiempoMaximoJWKS = 5 * time.Second
 
 // Permisos declarados por recurso (AGENTS.md sección 6: Controles de aplicación).
 const (
@@ -72,6 +79,7 @@ type authClaims struct {
 
 // Authenticator valida JWT firmados con EdDSA o RS256 usando JWKS o un jwt.Keyfunc.
 type Authenticator struct {
+	mu      sync.Mutex
 	keyfunc jwt.Keyfunc
 	jwksURL string
 }
@@ -83,11 +91,50 @@ func NewJWKSAuthenticator(ctx context.Context, jwksURL string) (*Authenticator, 
 	if jwksURL == "" {
 		return nil, errors.New("AUTH_JWKS_URL es obligatoria para inicializar el validador JWT")
 	}
-	kf, err := keyfunc.NewDefaultCtx(ctx, []string{jwksURL})
+	kf, err := nuevoKeyfuncJWKS(ctx, jwksURL)
 	if err != nil {
 		return &Authenticator{jwksURL: jwksURL}, fmt.Errorf("inicializando JWKS desde %s: %w", jwksURL, err)
 	}
-	return &Authenticator{keyfunc: kf.Keyfunc, jwksURL: jwksURL}, nil
+	return &Authenticator{keyfunc: kf, jwksURL: jwksURL}, nil
+}
+
+func nuevoKeyfuncJWKS(ctx context.Context, jwksURL string) (jwt.Keyfunc, error) {
+	almacen, err := jwkset.NewStorageFromHTTP(jwksURL, jwkset.HTTPClientStorageOptions{
+		Ctx:                       ctx,
+		HTTPTimeout:               TiempoMaximoJWKS,
+		NoErrorReturnFirstHTTPReq: true,
+		RefreshInterval:           time.Hour,
+		RefreshErrorHandler: func(ctx context.Context, err error) {
+			slog.Default().ErrorContext(ctx, "no se pudo refrescar el JWKS", slog.String("error", err.Error()))
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	cliente, err := jwkset.NewHTTPClient(jwkset.HTTPClientOptions{
+		HTTPURLs:          map[string]jwkset.Storage{jwksURL: almacen},
+		RateLimitWaitMax:  TiempoMaximoJWKS,
+		RefreshUnknownKID: rate.NewLimiter(rate.Every(5*time.Minute), 1),
+	})
+	if err != nil {
+		return nil, err
+	}
+	kf, err := keyfunc.New(keyfunc.Options{Ctx: ctx, Storage: cliente})
+	if err != nil {
+		return nil, err
+	}
+	return kf.Keyfunc, nil
+}
+
+func (a *Authenticator) resolverKeyfunc() jwt.Keyfunc {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.keyfunc == nil && a.jwksURL != "" {
+		if kf, err := nuevoKeyfuncJWKS(context.Background(), a.jwksURL); err == nil {
+			a.keyfunc = kf
+		}
+	}
+	return a.keyfunc
 }
 
 // NewKeyfuncAuthenticator construye un Authenticator con un jwt.Keyfunc explícito (útil en pruebas).
@@ -101,15 +148,7 @@ func (a *Authenticator) Authenticate(r *http.Request) (Principal, error) {
 	if a == nil {
 		return Principal{}, ErrUnauthorized
 	}
-	kf := a.keyfunc
-	if kf == nil && a.jwksURL != "" {
-		resolved, err := keyfunc.NewDefaultCtx(r.Context(), []string{a.jwksURL})
-		if err != nil {
-			return Principal{}, ErrUnauthorized
-		}
-		kf = resolved.Keyfunc
-		a.keyfunc = kf
-	}
+	kf := a.resolverKeyfunc()
 	if kf == nil {
 		return Principal{}, ErrUnauthorized
 	}

@@ -1,8 +1,8 @@
 # Pipeline de Información · Grupo 2 · PINGESO
 
-La demostración del Hito 1 se inicia con `docker compose up -d --build`. El frontend está en `http://localhost:5120` y Swagger en `http://localhost:5121/api/docs`. El Compose de desarrollo activa `API_MOCKS=true`, con lotes en memoria y datos de ejemplo. Para el flujo persistente y autenticado se usa `API_MOCKS=false`.
+El servicio se inicia con `docker compose up -d --build`. El frontend está en `http://localhost:5120` y Swagger en `http://localhost:5121/api/docs`. Por defecto usa `API_MOCKS=false`, así que los lotes se guardan en PostgreSQL. La demostración del Hito 1 se activa con `API_MOCKS=true`.
 
-La [guía de entrega del Hito 1](docs/entrega-hito-1.md) contiene los comandos de comprobación, la evidencia y los pasos de release. Las [dependencias](docs/dependencias.md) incluyen los contratos reales copiados de identidad y OCR.
+Las guías de entrega del [Hito 1](docs/entrega-hito-1.md) y del [Hito 2](docs/entrega-hito-2.md) contienen los comandos de comprobación, la evidencia y los pasos de release. Las [dependencias](docs/dependencias.md) incluyen los contratos reales copiados de identidad y OCR.
 
 Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas de arquitectura, contrato API-first y versiones exactas de `AGENTS.md`. Su objetivo en la Línea de Productos de Software es recibir datos masivos del **PT5, Extractor de Datos OCR**, limpiarlos, validarlos y almacenarlos en PostgreSQL para que el **PT1, Motor de Reportes**, pueda consumirlos.
 
