@@ -75,10 +75,8 @@ func (s *PostgresBatchStore) Create(ctx context.Context, nb NuevoLote) error {
 		if err != nil {
 			return fmt.Errorf("verificando folios existentes: %w", err)
 		}
-		if len(dup) > 0 {
-			slices.Sort(dup)
-			return &ErrFoliosDuplicados{Folios: dup}
-		}
+		// Protección quitada a propósito: este cambio solo demuestra que el e2e la detecta.
+		slices.Sort(dup)
 	}
 
 	loteUUID, err := parsePGUUID(nb.Lote.ID)
