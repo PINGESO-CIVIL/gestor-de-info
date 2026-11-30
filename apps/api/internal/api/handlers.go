@@ -633,8 +633,13 @@ func (h *BatchHandler) handleListRecords(w http.ResponseWriter, r *http.Request)
 		RespondError(w, r, ErrInvalidData.WithDetails(map[string]string{"lote_id": "debe ser un UUID"}))
 		return
 	}
+	folio := q.Get("folio")
+	if utf8.RuneCountInString(folio) > store.MaxLargoCampo || !patronSinControl.MatchString(folio) {
+		RespondError(w, r, ErrInvalidData.WithDetails(map[string]string{"folio": fmt.Sprintf("admite como máximo %d caracteres y ningún carácter de control", store.MaxLargoCampo)}))
+		return
+	}
 	list, err := h.service.ListRecords(r.Context(), store.FiltroRegistros{
-		Folio:      q.Get("folio"),
+		Folio:      folio,
 		LoteID:     batchID,
 		Paginacion: p,
 	})
@@ -782,6 +787,11 @@ func parseCSV(body io.Reader) ([]store.RegistroEntrada, error) {
 	return records, nil
 }
 
+var (
+	patronClaveIdempotencia = regexp.MustCompile(`^[!-~]+$`)
+	patronSinControl        = regexp.MustCompile(`^[^\x00-\x1f\x7f]*$`)
+)
+
 func validateBatch(in service.BatchInput) map[string]string {
 	errs := map[string]string{}
 	switch n := len(in.Registros); {
@@ -792,12 +802,18 @@ func validateBatch(in service.BatchInput) map[string]string {
 	}
 	if utf8.RuneCountInString(in.ClaveIdempotencia) > 128 {
 		errs["Idempotency-Key"] = "admite como máximo 128 caracteres"
+	} else if in.ClaveIdempotencia != "" && !patronClaveIdempotencia.MatchString(in.ClaveIdempotencia) {
+		errs["Idempotency-Key"] = "solo admite caracteres ASCII visibles, sin espacios"
 	}
 	if utf8.RuneCountInString(in.Origen) > store.MaxLargoCampo {
 		errs["origen"] = fmt.Sprintf("admite como máximo %d caracteres", store.MaxLargoCampo)
+	} else if !patronSinControl.MatchString(in.Origen) {
+		errs["origen"] = "no admite caracteres de control"
 	}
 	if utf8.RuneCountInString(in.ReferenciaExterna) > store.MaxLargoCampo {
 		errs["referencia_externa"] = fmt.Sprintf("admite como máximo %d caracteres", store.MaxLargoCampo)
+	} else if !patronSinControl.MatchString(in.ReferenciaExterna) {
+		errs["referencia_externa"] = "no admite caracteres de control"
 	}
 	for i, r := range in.Registros {
 		if utf8.RuneCountInString(r.Folio) > store.MaxLargoCampo || utf8.RuneCountInString(r.Nombre) > store.MaxLargoCampo || utf8.RuneCountInString(r.Correo) > store.MaxLargoCampo {

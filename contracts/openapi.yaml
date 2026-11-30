@@ -494,16 +494,18 @@ components:
       additionalProperties: false
       properties:
         origen:
-          description: Sistema emisor del lote
+          description: Sistema emisor del lote, sin caracteres de control
           examples:
             - Extractor OCR
           maxLength: 254
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         referencia_externa:
-          description: Identificador de correlación en el emisor
+          description: Identificador de correlación en el emisor, sin caracteres de control
           examples:
             - lote-2026-001
           maxLength: 254
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         registros:
           description: Lista de registros a procesar (entre 1 y 5000)
@@ -618,15 +620,16 @@ paths:
     post:
       operationId: create-lote
       parameters:
-        - description: Clave de idempotencia para evitar duplicados en reintentos
+        - description: Clave de idempotencia para evitar duplicados en reintentos. Solo caracteres ASCII visibles, sin espacios
           example: lote-2026-001
           in: header
           name: Idempotency-Key
           schema:
-            description: Clave de idempotencia para evitar duplicados en reintentos
+            description: Clave de idempotencia para evitar duplicados en reintentos. Solo caracteres ASCII visibles, sin espacios
             examples:
               - lote-2026-001
             maxLength: 128
+            pattern: ^[!-~]+$
             type: string
       requestBody:
         content:
@@ -842,6 +845,8 @@ paths:
             description: Filtro opcional por folio exacto (se normaliza a mayúsculas)
             examples:
               - DOC-0001
+            maxLength: 254
+            pattern: ^[^\x00-\x1f\x7f]*$
             type: string
         - description: Filtro opcional por UUID de lote
           example: 550e8400-e29b-41d4-a716-446655440000

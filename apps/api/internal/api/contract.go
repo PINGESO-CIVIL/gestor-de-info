@@ -12,8 +12,8 @@ type RegistroEntrada struct {
 }
 
 type SolicitudLote struct {
-	Origen            string            `json:"origen" maxLength:"254" doc:"Sistema emisor del lote" example:"Extractor OCR"`
-	ReferenciaExterna string            `json:"referencia_externa" maxLength:"254" doc:"Identificador de correlación en el emisor" example:"lote-2026-001"`
+	Origen            string            `json:"origen" maxLength:"254" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Sistema emisor del lote, sin caracteres de control" example:"Extractor OCR"`
+	ReferenciaExterna string            `json:"referencia_externa" maxLength:"254" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Identificador de correlación en el emisor, sin caracteres de control" example:"lote-2026-001"`
 	Registros         []RegistroEntrada `json:"registros" nullable:"false" minItems:"1" maxItems:"5000" doc:"Lista de registros a procesar (entre 1 y 5000)"`
 }
 
@@ -32,7 +32,7 @@ type HealthOutput struct {
 }
 
 type CreateBatchInput struct {
-	IdempotencyKey string        `header:"Idempotency-Key" doc:"Clave de idempotencia para evitar duplicados en reintentos" maxLength:"128" example:"lote-2026-001"`
+	IdempotencyKey string        `header:"Idempotency-Key" doc:"Clave de idempotencia para evitar duplicados en reintentos. Solo caracteres ASCII visibles, sin espacios" maxLength:"128" pattern:"^[!-~]+$" example:"lote-2026-001"`
 	Body           SolicitudLote `json:"body"`
 }
 
@@ -66,7 +66,7 @@ type ListRejectionsOutput struct {
 type ListRecordsInput struct {
 	Pagina       int    `query:"pagina" default:"1" minimum:"1" doc:"Número de página (1-indexed)" example:"1"`
 	TamanoPagina int    `query:"tamano_pagina" default:"50" minimum:"1" maximum:"200" doc:"Cantidad de registros por página" example:"50"`
-	Folio        string `query:"folio" doc:"Filtro opcional por folio exacto (se normaliza a mayúsculas)" example:"DOC-0001"`
+	Folio        string `query:"folio" maxLength:"254" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Filtro opcional por folio exacto (se normaliza a mayúsculas)" example:"DOC-0001"`
 	LoteID       string `query:"lote_id" format:"uuid" doc:"Filtro opcional por UUID de lote" example:"550e8400-e29b-41d4-a716-446655440000"`
 }
 
