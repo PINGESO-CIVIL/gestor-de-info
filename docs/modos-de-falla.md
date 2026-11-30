@@ -9,6 +9,7 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
 - **Mitigación**:
   - Pool de conexiones `pgxpool` con reconexión automática.
   - Si un lote falla durante su persistencia, la operación aborta de forma atómica y el emisor (`PT5 Extractor OCR`) puede reintentar de manera segura utilizando la misma cabecera `Idempotency-Key`.
+- **Verificación**: `internal/service/health_test.go` (`TestHealthCheck`) verifica el plazo máximo de 2 segundos del ping, el estado `degraded` (`503`) cuando PostgreSQL falla y la no exposición de errores internos; `apps/web/src/App.test.tsx` verifica la detección de `status-degraded` y su transición a `status-healthy` al recuperar la base de datos.
 
 ## 2. Reintentos de red y lotes duplicados (Idempotencia)
 
@@ -18,6 +19,7 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
   - Se calcula la huella SHA-256 (`HuellaContenido`) del payload (`origen`, `referencia_externa` y `registros`).
   - Si la clave ya existe con la **misma huella**, se devuelve `HTTP 200 OK` con el resultado original sin duplicar registros.
   - Si la clave ya existe con **distinta huella**, se rechaza con `HTTP 409 Conflict` (`code: "conflict"`).
+- **Verificación**: el e2e `TestE2EBinarioPostgres` (`apps/api/e2e/binario_test.go`, sección `Reintentos` de `e2e/testdata/escenario.golden.md`) y `TestE2EBatchLifecycle` (`apps/api/e2e/e2e_test.go`) reenvían el mismo lote con la misma `Idempotency-Key` comprobando que devuelve `200 OK` con el mismo `id` de lote sin crear un nuevo evento en `auditoria`, y que al enviar distinto contenido con la misma clave responde `409 Conflict` (`application/problem+json`).
 
 ## 3. Folios duplicados intra-lote o inter-lote (Concurrencia)
 
@@ -36,12 +38,15 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
   - Payloads > 5 MB se cortan con `HTTP 413 Payload Too Large`.
   - `Content-Type` distinto de `application/json` o `text/csv` responde `HTTP 415 Unsupported Media Type`.
   - Registros individuales defectuosos no abortan el lote completo: se registran en `rechazos` indicando su `posicion` (1-indexed), `folio` normalizado y lista de `motivos` (`falta_folio`, `falta_nombre`, `correo_invalido`).
+- **Verificación**: el e2e `TestE2EBinarioPostgres` (`apps/api/e2e/binario_test.go`, secciones `Lote con registros válidos e inválidos` y `Errores` de `e2e/testdata/escenario.golden.md`) verifica la normalización de espacios/mayúsculas, la clasificación detallada de rechazos por posición y los códigos de error RFC 9457 (`400` para lote vacío, CSV sin columna `correo` o UUID inválido, y `415` para `Content-Type` no soportado), complementado por `internal/api/api_test.go` para el límite de `5 MB` (`413`).
 
 ## 5. Caída o lentitud de servicios externos (`<SERVICIO>_URL`)
 
 - **Síntoma**: Un servicio externo no responde dentro del SLA.
+- **Detección**: Timeout del cliente HTTP (`5 s` por defecto) o error de transporte al invocar `<SERVICIO>_URL`.
 - **Mitigación**:
-  - Todo cliente HTTP hacia servicios externos (por ejemplo `DIGITALIZACION_URL`) fija un timeout explícito de **5 segundos** por defecto, propaga el JWT y el encabezado `X-Request-ID`, y ante falla devuelve un error controlado sin colgar la request entrante.
+  - Todo cliente HTTP hacia servicios externos (por ejemplo `DIGITALIZACION_URL`) fija un timeout explícito de **5 segundos** por defecto (`service.DefaultHTTPTimeout`), propaga el JWT (`Authorization`) y el encabezado `X-Request-ID`, y ante falla devuelve un error controlado sin colgar la request entrante.
+- **Verificación**: `apps/api/e2e/e2e_test.go` y `internal/api/api_test.go` ejecutan las peticiones a través de `service.NewHTTPClient()` verificando el timeout configurado de 5 segundos y la propagación automática de `X-Request-ID` y `Authorization`, mientras que en el frontend `estado-servicio.api.ts` y `pipeline-demo.api.ts` usan `AbortSignal.timeout(5000)` verificado ante fallas de red en `apps/web/src/App.test.tsx`.
 
 ## 6. Operación sin registro de quién la hizo (Auditoría)
 
