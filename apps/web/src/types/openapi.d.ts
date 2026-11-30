@@ -417,6 +417,7 @@ export interface components {
             /** @description Detalles adicionales por campo */
             details?: unknown;
             /**
+             * Format: uri
              * @description Ruta de la petición que originó el problema
              * @example /api/v1/lotes
              */
@@ -438,6 +439,7 @@ export interface components {
              */
             title: string;
             /**
+             * Format: uri
              * @description URI que identifica el tipo de problema
              * @example https://api.pingeso.cl/problems/invalid_data
              */

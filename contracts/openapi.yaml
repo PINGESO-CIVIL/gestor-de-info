@@ -358,6 +358,7 @@ components:
           description: Ruta de la petición que originó el problema
           examples:
             - /api/v1/lotes
+          format: uri
           type: string
         request_id:
           description: Identificador de correlación de la petición
@@ -379,6 +380,7 @@ components:
           description: URI que identifica el tipo de problema
           examples:
             - https://api.pingeso.cl/problems/invalid_data
+          format: uri
           type: string
       required:
         - type
