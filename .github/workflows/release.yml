@@ -3,11 +3,7 @@ on:
   release:
     types: [published]
 
-permissions:
-  contents: write
-  actions: read
-  packages: write
-  id-token: write
+permissions: {}
 
 env:
   TRIVY_VERSION: v0.76.1
@@ -20,6 +16,9 @@ env:
 jobs:
   contrato:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +50,10 @@ jobs:
   publicar:
     needs: contrato
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
