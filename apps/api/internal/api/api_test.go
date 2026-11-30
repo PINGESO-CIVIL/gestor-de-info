@@ -276,6 +276,8 @@ func TestErroresFueraDelContrato(t *testing.T) {
 		{"propiedad extra en registro", "POST", "/api/v1/lotes", "application/json", `{"origen":"OCR","referencia_externa":"x","registros":[{"folio":"X","nombre":"X","correo":"x@x.cl","extra":true}]}`, http.StatusBadRequest, "invalid_data"},
 		{"campo obligatorio nulo", "POST", "/api/v1/lotes", "application/json", `{"origen":null,"referencia_externa":"x","registros":[{"folio":"X","nombre":"X","correo":"x@x.cl"}]}`, http.StatusBadRequest, "invalid_data"},
 		{"dos documentos JSON", "POST", "/api/v1/lotes", "application/json", `{} {}`, http.StatusBadRequest, "invalid_data"},
+		{"origen con caracteres de control", "POST", "/api/v1/lotes", "application/json", `{"origen":"OCR\u0007","referencia_externa":"x","registros":[{"folio":"X","nombre":"X","correo":"x@x.cl"}]}`, http.StatusBadRequest, "invalid_data"},
+		{"folio de consulta con caracteres de control", "GET", "/api/v1/registros?folio=DOC%0A1", "", "", http.StatusBadRequest, "invalid_data"},
 		{"cuerpo de más de 5 MB", "POST", "/api/v1/lotes", "text/csv", "folio,nombre,correo\n" + strings.Repeat("x,y,z@z.cl\n", 500_000), http.StatusRequestEntityTooLarge, "payload_too_large"},
 	} {
 		t.Run(tc.nombre, func(t *testing.T) {
@@ -290,6 +292,15 @@ func TestErroresFueraDelContrato(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestClaveIdempotenciaCumpleElPatron(t *testing.T) {
+	c := &cliente{t: t, router: newTestRouter(nil)}
+	lote := []byte(`{"origen":"OCR","referencia_externa":"x","registros":[{"folio":"PATRON-1","nombre":"X","correo":"x@x.cl"}]}`)
+	for _, clave := range []string{"con espacio", "clave-ñ"} {
+		c.esperar(c.pedir("POST", "/api/v1/lotes", "application/json", lote, map[string]string{"Idempotency-Key": clave}), http.StatusBadRequest, "clave "+clave)
+	}
+	c.esperar(c.pedir("POST", "/api/v1/lotes", "application/json", lote, map[string]string{"Idempotency-Key": "ocr:lote_2026.001"}), http.StatusCreated, "clave válida")
 }
 
 func TestLargoUnicodeCoincideConElContrato(t *testing.T) {

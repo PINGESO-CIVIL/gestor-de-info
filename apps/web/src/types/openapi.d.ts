@@ -524,12 +524,12 @@ export interface components {
         };
         SolicitudLote: {
             /**
-             * @description Sistema emisor del lote
+             * @description Sistema emisor del lote, sin caracteres de control
              * @example Extractor OCR
              */
             origen: string;
             /**
-             * @description Identificador de correlación en el emisor
+             * @description Identificador de correlación en el emisor, sin caracteres de control
              * @example lote-2026-001
              */
             referencia_externa: string;
@@ -628,7 +628,7 @@ export interface operations {
             query?: never;
             header?: {
                 /**
-                 * @description Clave de idempotencia para evitar duplicados en reintentos
+                 * @description Clave de idempotencia para evitar duplicados en reintentos. Solo caracteres ASCII visibles, sin espacios
                  * @example lote-2026-001
                  */
                 "Idempotency-Key"?: string;

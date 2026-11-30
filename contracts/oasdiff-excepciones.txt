@@ -5,3 +5,8 @@ POST /api/v1/lotes the `registros/items/folio` request property's maxLength was 
 POST /api/v1/lotes the `registros/items/nombre` request property's maxLength was set to `254`
 POST /api/v1/lotes the `registros` request property's minItems was set to `1`
 POST /api/v1/lotes the `registros` request property's maxItems was set to `5000`
+POST /api/v1/lotes added the pattern `^[!-~]+$` to the `header` request parameter `idempotency-key`
+POST /api/v1/lotes added the pattern `^[^\x00-\x1f\x7f]*$` to the request property `origen`
+POST /api/v1/lotes added the pattern `^[^\x00-\x1f\x7f]*$` to the request property `referencia_externa`
+GET /api/v1/registros for the `query` request parameter `folio`, the maxLength was set to `254`
+GET /api/v1/registros added the pattern `^[^\x00-\x1f\x7f]*$` to the `query` request parameter `folio`
