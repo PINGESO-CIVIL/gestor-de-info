@@ -10,10 +10,12 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/service"
 	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/store"
@@ -77,6 +79,10 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 	cfg.Info.Description = "Recibe lotes de registros desde el extractor OCR, los limpia y valida, y guarda los registros aceptados en PostgreSQL para que otros servicios, como el motor de reportes, los consulten."
 	cfg.CreateHooks = nil
 	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"cookieSesion": {
+			Type: "apiKey", In: "cookie", Name: "sesion",
+			Description: "JWT emitido por Usuarios y Roles en la cookie sesion",
+		},
 		"cookieAuth": {
 			Type:        "apiKey",
 			In:          "cookie",
@@ -91,6 +97,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		},
 	}
 	protectedSecurity := []map[string][]string{
+		{"cookieSesion": {}},
 		{"cookieAuth": {}},
 		{"bearerAuth": {}},
 	}
@@ -170,7 +177,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 			Origen:            in.Body.Origen,
 			ReferenciaExterna: in.Body.ReferenciaExterna,
 			ClaveIdempotencia: in.IdempotencyKey,
-			Registros:         toStoreEntries(in.Body.Registros),
+			Registros:         ConvertirRegistrosEntrada(in.Body.Registros),
 		})
 		if err != nil {
 			return nil, err
@@ -321,6 +328,7 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 		return
 	}
 	if oapi.Paths != nil {
+		esquemaError := oapi.Components.Schemas.Schema(reflect.TypeFor[ProblemDetails](), true, "ProblemDetails")
 		if lotesPath := oapi.Paths["/api/v1/lotes"]; lotesPath != nil && lotesPath.Post != nil {
 			op := lotesPath.Post
 			if op.RequestBody != nil && op.RequestBody.Content != nil {
@@ -345,6 +353,10 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 				if op == nil {
 					continue
 				}
+				op.Responses["default"] = &huma.Response{
+					Description: "Error de la API según RFC 9457",
+					Content:     map[string]*huma.MediaType{"application/problem+json": {Schema: esquemaError}},
+				}
 				if len(op.Security) > 0 {
 					op.Security = append(op.Security, map[string][]string{})
 				}
@@ -354,6 +366,14 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 					}
 				}
 			}
+		}
+		for _, ruta := range []string{"/api/health", "/readyz"} {
+			op := oapi.Paths[ruta].Get
+			op.Responses["503"] = &huma.Response{Description: "PostgreSQL no disponible", Content: op.Responses["200"].Content}
+		}
+		opMocks := oapi.Paths["/api/v1/mocks/datos-sucios"]
+		if opMocks != nil {
+			opMocks.Get.Responses["200"].Content["text/csv"] = &huma.MediaType{Schema: &huma.Schema{Type: "string"}}
 		}
 	}
 }
@@ -690,12 +710,11 @@ func readBatch(r *http.Request) (service.BatchInput, error) {
 	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	switch mediaType {
 	case "application/json":
-		var req store.SolicitudLote
-		dec := json.NewDecoder(r.Body)
-		if err := dec.Decode(&req); err != nil {
-			return in, bodyError(err, "el cuerpo no es un JSON válido para crear un lote")
+		req, err := leerSolicitudJSON(r)
+		if err != nil {
+			return in, err
 		}
-		in.Origen, in.ReferenciaExterna, in.Registros = req.Origen, req.ReferenciaExterna, req.Registros
+		in.Origen, in.ReferenciaExterna, in.Registros = req.Origen, req.ReferenciaExterna, ConvertirRegistrosEntrada(req.Registros)
 	case "text/csv":
 		records, err := parseCSV(r.Body)
 		if err != nil {
@@ -771,17 +790,17 @@ func validateBatch(in service.BatchInput) map[string]string {
 	case n > store.MaxRegistrosPorLote:
 		errs["registros"] = fmt.Sprintf("admite como máximo %d registros", store.MaxRegistrosPorLote)
 	}
-	if len(in.ClaveIdempotencia) > 128 {
+	if utf8.RuneCountInString(in.ClaveIdempotencia) > 128 {
 		errs["Idempotency-Key"] = "admite como máximo 128 caracteres"
 	}
-	if len(in.Origen) > store.MaxLargoCampo {
+	if utf8.RuneCountInString(in.Origen) > store.MaxLargoCampo {
 		errs["origen"] = fmt.Sprintf("admite como máximo %d caracteres", store.MaxLargoCampo)
 	}
-	if len(in.ReferenciaExterna) > store.MaxLargoCampo {
+	if utf8.RuneCountInString(in.ReferenciaExterna) > store.MaxLargoCampo {
 		errs["referencia_externa"] = fmt.Sprintf("admite como máximo %d caracteres", store.MaxLargoCampo)
 	}
 	for i, r := range in.Registros {
-		if len(r.Folio) > store.MaxLargoCampo || len(r.Nombre) > store.MaxLargoCampo || len(r.Correo) > store.MaxLargoCampo {
+		if utf8.RuneCountInString(r.Folio) > store.MaxLargoCampo || utf8.RuneCountInString(r.Nombre) > store.MaxLargoCampo || utf8.RuneCountInString(r.Correo) > store.MaxLargoCampo {
 			errs[fmt.Sprintf("registros[%d]", i)] = fmt.Sprintf("cada campo admite como máximo %d caracteres", store.MaxLargoCampo)
 		}
 	}

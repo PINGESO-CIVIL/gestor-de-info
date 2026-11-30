@@ -221,7 +221,7 @@ func TestEndpoints(t *testing.T) {
 	}
 
 	c.esperar(c.pedir("POST", "/api/v1/lotes", jsonCT, DirtyBatchJSON, map[string]string{"Idempotency-Key": "lote-1"}), http.StatusOK, "reintento idempotente")
-	c.esperar(c.pedir("POST", "/api/v1/lotes", jsonCT, []byte(`{"registros":[{"folio":"x"}]}`), map[string]string{"Idempotency-Key": "lote-1"}), http.StatusConflict, "misma clave con otro contenido")
+	c.esperar(c.pedir("POST", "/api/v1/lotes", jsonCT, []byte(`{"origen":"OCR","referencia_externa":"otro","registros":[{"folio":"x","nombre":"X","correo":"x@x.cl"}]}`), map[string]string{"Idempotency-Key": "lote-1"}), http.StatusConflict, "misma clave con otro contenido")
 	csv := "correo,folio,confianza,nombre\nana@example.com, csv-1 ,0.9,Ana Rojas\nmal-correo,csv-2,0.4,Luis\n"
 	creadoCSV := c.pedir("POST", "/api/v1/lotes?origen=extractor-ocr", "text/csv", []byte(csv), nil)
 	c.esperar(creadoCSV, http.StatusCreated, "crear lote CSV")
@@ -271,6 +271,11 @@ func TestErroresFueraDelContrato(t *testing.T) {
 	}{
 		{"Content-Type no soportado", "POST", "/api/v1/lotes", "text/plain", "hola", http.StatusUnsupportedMediaType, "unsupported_media_type"},
 		{"id que no es UUID", "GET", "/api/v1/lotes/123", "", "", http.StatusBadRequest, "invalid_data"},
+		{"campos obligatorios ausentes", "POST", "/api/v1/lotes", "application/json", `{"registros":[{"folio":"X","nombre":"X","correo":"x@x.cl"}]}`, http.StatusBadRequest, "invalid_data"},
+		{"propiedad extra en lote", "POST", "/api/v1/lotes", "application/json", `{"origen":"OCR","referencia_externa":"x","extra":true,"registros":[{"folio":"X","nombre":"X","correo":"x@x.cl"}]}`, http.StatusBadRequest, "invalid_data"},
+		{"propiedad extra en registro", "POST", "/api/v1/lotes", "application/json", `{"origen":"OCR","referencia_externa":"x","registros":[{"folio":"X","nombre":"X","correo":"x@x.cl","extra":true}]}`, http.StatusBadRequest, "invalid_data"},
+		{"campo obligatorio nulo", "POST", "/api/v1/lotes", "application/json", `{"origen":null,"referencia_externa":"x","registros":[{"folio":"X","nombre":"X","correo":"x@x.cl"}]}`, http.StatusBadRequest, "invalid_data"},
+		{"dos documentos JSON", "POST", "/api/v1/lotes", "application/json", `{} {}`, http.StatusBadRequest, "invalid_data"},
 		{"cuerpo de más de 5 MB", "POST", "/api/v1/lotes", "text/csv", "folio,nombre,correo\n" + strings.Repeat("x,y,z@z.cl\n", 500_000), http.StatusRequestEntityTooLarge, "payload_too_large"},
 	} {
 		t.Run(tc.nombre, func(t *testing.T) {
@@ -285,6 +290,18 @@ func TestErroresFueraDelContrato(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLargoUnicodeCoincideConElContrato(t *testing.T) {
+	c := &cliente{t: t, router: newTestRouter(nil)}
+	cuerpo, err := json.Marshal(SolicitudLote{
+		Origen: "OCR", ReferenciaExterna: "unicode",
+		Registros: []RegistroEntrada{{Folio: "UNICODE-1", Nombre: strings.Repeat("á", 254), Correo: "ana@example.com"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.esperar(c.pedir("POST", "/api/v1/lotes", "application/json", cuerpo, nil), http.StatusCreated, "254 caracteres Unicode")
 }
 
 func TestMocksYDocsSoloEnDevYTest(t *testing.T) {
@@ -337,7 +354,7 @@ func TestLoggerMiddlewareJSONStructuredOutput(t *testing.T) {
 		},
 	)
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/lotes", strings.NewReader(`{"origen":"OCR","registros":[{"folio":"F-LOG-1","nombre":"Secreto Body","correo":"ana@example.com"}]}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/lotes", strings.NewReader(`{"origen":"OCR","referencia_externa":"log-1","registros":[{"folio":"F-LOG-1","nombre":"Secreto Body","correo":"ana@example.com"}]}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set(RequestIDHeader, "req-log-json-1")
 	req.Header.Set("Authorization", "Bearer token-super-secreto")
@@ -400,7 +417,7 @@ func TestStaticMockFilesAreValid(t *testing.T) {
 
 func TestContractHelpersAndMiddlewareBranches(t *testing.T) {
 	in := []RegistroEntrada{{Folio: "F-1", Nombre: "Ana", Correo: "ana@example.com"}}
-	storeEntries := toStoreEntries(in)
+	storeEntries := ConvertirRegistrosEntrada(in)
 	roundTrip := fromStoreEntries(storeEntries)
 	if !reflect.DeepEqual(in, roundTrip) {
 		t.Fatalf("conversión de entradas inconsistente: %+v != %+v", in, roundTrip)

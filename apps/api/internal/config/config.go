@@ -14,6 +14,7 @@ type Config struct {
 	AppName        string
 	AppEnv         string
 	APIEnv         string
+	APIMocks       bool
 	Port           string
 	LogLevel       string
 	AllowedOrigins []string
@@ -74,6 +75,7 @@ func Load() (*Config, error) {
 		AppName:        getEnv("APP_NAME", "MS Gestor de Información"),
 		AppEnv:         appEnv,
 		APIEnv:         apiEnv,
+		APIMocks:       getEnv("API_MOCKS", "false") == "true",
 		Port:           port,
 		LogLevel:       strings.ToLower(getEnv("LOG_LEVEL", "info")),
 		AllowedOrigins: allowedOrigins,
@@ -116,6 +118,12 @@ func (c *Config) validate() error {
 	}
 	if !oneOf(c.APIEnv, "dev", "test", "prod") {
 		errs = append(errs, fmt.Errorf("API_ENV es obligatoria y debe ser dev, test o prod (valor: %q)", c.APIEnv))
+	}
+	if !oneOf(getEnv("API_MOCKS", "false"), "true", "false") {
+		errs = append(errs, errors.New("API_MOCKS debe ser true o false"))
+	}
+	if c.APIMocks && c.APIEnv != "dev" {
+		errs = append(errs, errors.New("API_MOCKS solo puede activarse con API_ENV=dev"))
 	}
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("DATABASE_URL es obligatoria"))

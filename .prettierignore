@@ -1,9 +1,12 @@
 node_modules
 dist
+dist-ui
 coverage
 pnpm-lock.yaml
 contracts/openapi.yaml
+contracts/externos/
 apps/web/src/types/openapi.d.ts
+apps/web/public/mockServiceWorker.js
 apps/api/internal/repository
 apps/api/coverage.out
 

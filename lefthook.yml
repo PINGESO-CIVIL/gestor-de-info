@@ -1,9 +1,7 @@
 commit-msg:
   commands:
     conventional-commits:
-      run: >-
-        grep -qE '^(Merge |Revert "|(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([a-zA-Z0-9_.-]+\))?!?: .+)' {1} ||
-        (echo "ERROR: El mensaje de commit debe seguir Conventional Commits (ej. 'feat: agregar endpoint', 'fix: corregir validacion', 'docs: actualizar readme')." >&2 && exit 1)
+      run: bash scripts/verificar-commit.sh {1}
 
 pre-commit:
   parallel: true
@@ -16,7 +14,7 @@ pre-commit:
       run: pnpm exec oxlint --deny-warnings
     go-fmt:
       glob: '*.go'
-      run: cd apps/api && test -z "$(gofmt -l .)" && go vet ./...
+      run: bash scripts/verificar-go.sh
     secretos:
       run: gitleaks protect --staged --redact --no-banner
 

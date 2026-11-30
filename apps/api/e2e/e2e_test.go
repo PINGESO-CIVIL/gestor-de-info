@@ -165,7 +165,7 @@ func TestE2EBatchLifecycle(t *testing.T) {
 	if resReplay.StatusCode != http.StatusOK {
 		t.Fatalf("reintento idempotente debía responder 200 OK, se obtuvo %d", resReplay.StatusCode)
 	}
-	resConflict, _ := doReq(http.MethodPost, "/api/v1/lotes", "application/json", `{"origen":"Otro","registros":[{"folio":"doc-x","nombre":"X","correo":"x@x.cl"}]}`, adminToken, map[string]string{
+	resConflict, _ := doReq(http.MethodPost, "/api/v1/lotes", "application/json", `{"origen":"Otro","referencia_externa":"otro","registros":[{"folio":"doc-x","nombre":"X","correo":"x@x.cl"}]}`, adminToken, map[string]string{
 		"Idempotency-Key": "e2e-golden-1",
 	})
 	if resConflict.StatusCode != http.StatusConflict {

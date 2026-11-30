@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import exampleBatch from '../../mocks/lote-ocr.json'
+import exampleBatch from './lote-ocr.json'
 import {
   evaluateBatchRecords,
   submitBatchToApi,

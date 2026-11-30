@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -70,7 +72,29 @@ func run() error {
 		return db.Ping(ctx)
 	})
 
-	batchService := service.NewBatchService(store.NewPostgresBatchStore(db))
+	var batchStore store.BatchStore = store.NewPostgresBatchStore(db)
+	if cfg.APIMocks {
+		batchStore = store.NewMemoryBatchStore()
+	}
+	batchService := service.NewBatchService(batchStore)
+	if cfg.APIMocks {
+		var ejemplo api.SolicitudLote
+		if err := json.Unmarshal(api.DirtyBatchJSON, &ejemplo); err != nil {
+			return fmt.Errorf("cargando el lote simulado: %w", err)
+		}
+		for i := range ejemplo.Registros {
+			if folio := strings.TrimSpace(ejemplo.Registros[i].Folio); folio != "" {
+				ejemplo.Registros[i].Folio = "DEMO-" + folio
+			}
+		}
+		if _, err := batchService.Receive(context.Background(), service.BatchInput{
+			Origen: ejemplo.Origen, ReferenciaExterna: ejemplo.ReferenciaExterna,
+			Registros: api.ConvertirRegistrosEntrada(ejemplo.Registros), ClaveIdempotencia: "hito-1-ejemplo",
+		}); err != nil {
+			return fmt.Errorf("preparando el modo de demostración: %w", err)
+		}
+		logger.Info("modo de demostración activo", slog.String("almacenamiento", "memoria"))
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -7,11 +8,20 @@ const env =
     ?.env ?? {}
 const backendTarget = env.BACKEND_URL || 'http://localhost:5121'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
+  build:
+    mode === 'ui'
+      ? {
+          outDir: 'dist-ui',
+          copyPublicDir: false,
+          lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'index' },
+          rolldownOptions: { external: ['react', 'react-dom', 'react/jsx-runtime'] },
+        }
+      : undefined,
   resolve: {
     alias: {
-      '@': new URL('./src', import.meta.url).pathname,
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   server: {
@@ -40,4 +50,4 @@ export default defineConfig({
       reportsDirectory: './coverage',
     },
   },
-})
+}))

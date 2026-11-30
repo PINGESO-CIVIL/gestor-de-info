@@ -1,5 +1,5 @@
-import type { ButtonProps } from '@/components/ui/button'
-import { Button } from '@/components/ui/button'
+import type { ButtonProps } from './ui/button'
+import { Button } from './ui/button'
 import { cn } from '@/lib/utils'
 
 export type VarianteBoton = 'run' | 'reset' | 'refresh'

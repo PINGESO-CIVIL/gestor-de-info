@@ -315,6 +315,15 @@ func TestMatrizDeAccesoPorRol(t *testing.T) {
 func TestAutenticacionJWTControlesDeSeguridad(t *testing.T) {
 	keys := newTestKeyPair(t)
 	router, _, _ := newProtectedTestRouter(t, keys.authenticator())
+	t.Run("acepta la cookie sesion del proveedor de identidad", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/lotes", nil)
+		req.AddCookie(&http.Cookie{Name: "sesion", Value: keys.signRS256(t, "lector", []string{PermLotesLeer}, time.Hour), HttpOnly: true})
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("cookie sesion: se esperaba HTTP 200, se obtuvo %d", rec.Code)
+		}
+	})
 
 	t.Run("acepta Bearer token válido para llamadas entre servicios", func(t *testing.T) {
 		tok := keys.signEdDSA(t, "motor_reportes", []string{PermRegistrosLeer}, time.Hour)

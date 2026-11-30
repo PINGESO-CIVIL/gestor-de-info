@@ -12,19 +12,24 @@
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist-ui/index.js",
+  "types": "./dist-ui/types/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./pipeline-demo": "./src/componentes/pipeline-demo/pipeline-demo.tsx",
-    "./estado-servicio": "./src/componentes/estado-servicio/estado-servicio.tsx"
+    ".": {
+      "types": "./dist-ui/types/index.d.ts",
+      "import": "./dist-ui/index.js"
+    },
+    "./pipeline-demo": {
+      "types": "./dist-ui/types/componentes/pipeline-demo/pipeline-demo.d.ts",
+      "import": "./dist-ui/index.js"
+    },
+    "./estado-servicio": {
+      "types": "./dist-ui/types/componentes/estado-servicio/estado-servicio.d.ts",
+      "import": "./dist-ui/index.js"
+    }
   },
   "files": [
-    "src/index.ts",
-    "src/componentes",
-    "src/components",
-    "src/lib",
-    "src/types"
+    "dist-ui"
   ],
   "engines": {
     "node": "22.22.0"
@@ -32,6 +37,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:ui": "vite build --mode ui && tsc -p tsconfig.ui.json && node -e \"require('node:fs').cpSync('src/types', 'dist-ui/types/types', { recursive: true })\"",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

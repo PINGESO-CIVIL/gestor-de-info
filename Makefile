@@ -21,12 +21,13 @@ env: ## Crea el archivo .env a partir de .env.example con valores funcionales pa
 		sed \
 			-e 's|API_PORT=replace-with-.*|API_PORT=8080|' \
 			-e 's|API_ENV=replace-with-.*|API_ENV=dev|' \
+			-e 's|API_MOCKS=replace-with-.*|API_MOCKS=true|' \
 			-e 's|DATABASE_URL=replace-with-.*|DATABASE_URL=postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable|' \
-			-e 's|AUTH_JWKS_URL=replace-with-.*|AUTH_JWKS_URL=http://localhost:5101/api/v1/auth/jwks|' \
+			-e 's|AUTH_JWKS_URL=replace-with-.*|AUTH_JWKS_URL=http://localhost:5161/.well-known/jwks.json|' \
 			-e 's|FRONTEND_URL=replace-with-.*|FRONTEND_URL=http://localhost:5120|' \
 			-e 's|TZ=replace-with-.*|TZ=America/Santiago|' \
 			-e 's|DIGITALIZACION_URL=replace-with-.*|DIGITALIZACION_URL=http://localhost:5151|' \
-			-e 's|IDENTIDAD_URL=replace-with-.*|IDENTIDAD_URL=http://localhost:5101|' \
+			-e 's|IDENTIDAD_URL=replace-with-.*|IDENTIDAD_URL=http://localhost:5161|' \
 			-e 's|APP_NAME=replace-with-.*|APP_NAME="MS Gestor de Información"|' \
 			-e 's|APP_ENV=replace-with-.*|APP_ENV=development|' \
 			-e 's|LOG_LEVEL=replace-with-.*|LOG_LEVEL=info|' \
@@ -49,12 +50,13 @@ env: ## Crea el archivo .env a partir de .env.example con valores funcionales pa
 		sed \
 			-e 's|API_PORT=replace-with-.*|API_PORT=8080|' \
 			-e 's|API_ENV=replace-with-.*|API_ENV=dev|' \
+			-e 's|API_MOCKS=replace-with-.*|API_MOCKS=true|' \
 			-e 's|DATABASE_URL=replace-with-.*|DATABASE_URL=postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable|' \
-			-e 's|AUTH_JWKS_URL=replace-with-.*|AUTH_JWKS_URL=http://localhost:5101/api/v1/auth/jwks|' \
+			-e 's|AUTH_JWKS_URL=replace-with-.*|AUTH_JWKS_URL=http://localhost:5161/.well-known/jwks.json|' \
 			-e 's|FRONTEND_URL=replace-with-.*|FRONTEND_URL=http://localhost:5120|' \
 			-e 's|TZ=replace-with-.*|TZ=America/Santiago|' \
 			-e 's|DIGITALIZACION_URL=replace-with-.*|DIGITALIZACION_URL=http://localhost:5151|' \
-			-e 's|IDENTIDAD_URL=replace-with-.*|IDENTIDAD_URL=http://localhost:5101|' \
+			-e 's|IDENTIDAD_URL=replace-with-.*|IDENTIDAD_URL=http://localhost:5161|' \
 			-e 's|APP_NAME=replace-with-.*|APP_NAME="MS Gestor de Información"|' \
 			-e 's|APP_ENV=replace-with-.*|APP_ENV=development|' \
 			-e 's|LOG_LEVEL=replace-with-.*|LOG_LEVEL=info|' \
@@ -90,12 +92,8 @@ migrate-up: env ## Ejecuta las migraciones de PostgreSQL con goose v3.24.1
 migrate-down: env ## Revierte la última migración con goose v3.24.1
 	cd apps/api && go run github.com/pressly/goose/v3/cmd/goose@v3.24.1 -dir db/migrations postgres "$${POSTGRES_URI:-postgres://127.0.0.1:5432/gestor_info_db?sslmode=disable}" down
 
-oapi-codegen: ## Genera clientes Go de servicios externos desde contracts/externos/*.yaml con oapi-codegen v2.8.2
-	@for spec in contracts/externos/*.yaml; do \
-		[ -e "$$spec" ] || continue; \
-		name=$$(basename "$$spec" .yaml); \
-		cd apps/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2 -package "$$name" -generate types,client "../../$$spec" > "internal/service/$${name}_client.gen.go"; \
-	done
+oapi-codegen: ## Regenera el cliente JWKS desde el contrato publicado de identidad
+	pnpm codegen:externos
 
 codegen: ## Genera contracts/openapi.yaml (OpenAPI 3.1) y tipos TypeScript con pnpm codegen
 	pnpm codegen

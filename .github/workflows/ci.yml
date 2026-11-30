@@ -85,6 +85,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build --pull -f apps/api/Dockerfile --build-arg VERSION=${GITHUB_SHA::7} -t api:ci .
       - run: docker build --pull -f apps/web/Dockerfile -t web:ci .
+      - run: docker build --pull -f apps/api/Dockerfile.migrate -t migrate:ci .
+      - name: Verificar el arranque y todos los endpoints del Hito 1
+        env:
+          API_ENV: dev
+          API_MOCKS: 'true'
+        run: |
+          docker tag api:ci ms-gestor-de-info-backend
+          docker tag web:ci ms-gestor-de-info-frontend
+          docker tag migrate:ci ms-gestor-de-info-migrate
+          docker compose up -d --no-build --wait --wait-timeout 120
+          bash scripts/verificar-hito1.sh
+      - name: Registrar fallas del entorno
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Detener el entorno
+        if: always()
+        run: docker compose down
       - uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
@@ -96,6 +113,13 @@ jobs:
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: web:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: migrate:ci
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'

@@ -24,11 +24,11 @@ const (
 
 // ProblemDetails implementa RFC 9457 (application/problem+json) sin exponer trazas, SQL ni rutas internas.
 type ProblemDetails struct {
-	Type      string `json:"type" doc:"URI que identifica el tipo de problema" example:"https://api.pingeso.cl/problems/invalid_data"`
+	Type      string `json:"type" format:"uri" doc:"URI que identifica el tipo de problema" example:"https://api.pingeso.cl/problems/invalid_data"`
 	Title     string `json:"title" doc:"Resumen corto del tipo de problema" example:"Bad Request"`
 	Status    int    `json:"status" doc:"Código de estado HTTP" example:"400"`
 	Detail    string `json:"detail" doc:"Explicación legible para el usuario" example:"La solicitud contiene datos inválidos"`
-	Instance  string `json:"instance,omitempty" doc:"Ruta de la petición que originó el problema" example:"/api/v1/lotes"`
+	Instance  string `json:"instance,omitempty" format:"uri" doc:"Ruta de la petición que originó el problema" example:"/api/v1/lotes"`
 	Code      string `json:"code" doc:"Código identificador del error" example:"invalid_data"`
 	RequestID string `json:"request_id,omitempty" doc:"Identificador de correlación de la petición" example:"550e8400-e29b-41d4-a716-446655440000"`
 	Details   any    `json:"details,omitempty" doc:"Detalles adicionales por campo"`
