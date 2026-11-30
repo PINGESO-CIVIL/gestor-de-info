@@ -12,6 +12,7 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
   - [3. ¿Cómo trabajar en el repositorio?](#3-cómo-trabajar-en-el-repositorio)
   - [4. SonarQube Cloud: Qué hace, cómo funciona y cómo ingresar](#4-sonarqube-cloud-qué-hace-cómo-funciona-y-cómo-ingresar)
 - [Comandos principales (`Makefile`)](#comandos-principales-makefile)
+- [Formato de entrega](#formato-de-entrega)
 - [Escáneres obligatorios: SonarQube y Trivy (`AGENTS.md` sección 7)](#escáneres-obligatorios-sonarqube-y-trivy-agentsmd-sección-7)
   - [Registro de actualizaciones de seguridad del stack (`AGENTS.md` secciones 3, 6 y 7)](#registro-de-actualizaciones-de-seguridad-del-stack-agentsmd-secciones-3-6-y-7)
 
@@ -230,6 +231,28 @@ Mientras que herramientas como Trivy o `govulncheck` vigilan las dependencias ex
 - `make codegen`: Regenera `contracts/openapi.yaml` desde los structs de Huma y los tipos TypeScript con `openapi-typescript`.
 - `make sqlc`: Ejecuta `sqlc@v1.29.0` sobre `apps/api/db/queries`.
 - `make test`: Ejecuta pruebas y cobertura en `apps/api` y `apps/web`.
+
+## Formato de entrega
+
+Cada hito se entrega como una release de GitHub en el repositorio de la organización, más un issue de entrega con la checklist. Ambos deben estar publicados antes del cierre del hito.
+
+1. **Tag.** Crear el tag `hito-1` o `hito-2` sobre el commit de `main` que se entrega, con el pipeline en verde.
+2. **Release.** Publicar una release desde ese tag con el `openapi.yaml` adjunto. En el Hito 2 se adjunta también el SBOM CycloneDX, generado con `trivy image --format cyclonedx`. Las notas de la release llevan los cambios y los enlaces de la tabla.
+3. **Issue de entrega.** Abrir un issue con la plantilla "Entrega Hito 1" o "Entrega Hito 2", marcar lo que se cumple y enlazar la release. El ayudante revisa en ese issue y lo cierra cuando aprueba.
+
+| Evidencia | Hito 1 | Hito 2 |
+| --- | --- | --- |
+| Commit evaluado | Tag `hito-1` en `main` | Tag `hito-2` en `main` |
+| Pipeline | Run en verde de ese commit | Run en verde de ese commit |
+| Contrato | `openapi.yaml` adjunto a la release | `openapi.yaml` adjunto y resultado de oasdiff contra `hito-1` |
+| SBOM | No se pide | CycloneDX adjunto a la release |
+| SonarQube | No se pide | Proyecto con el Quality Gate en verde para ese commit |
+| Modos de falla | `docs/modos-de-falla.md` | `docs/modos-de-falla.md` actualizado |
+| E2E | No se pide | Golden en `e2e/testdata/` y un run en rojo con la protección quitada |
+
+Los tags `hito-*` quedan protegidos, así que no se pueden mover ni borrar. Lo que se cambie después del tag no cuenta para el hito.
+
+
 
 ## Escáneres obligatorios: SonarQube y Trivy (`AGENTS.md` sección 7)
 
