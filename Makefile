@@ -21,7 +21,7 @@ env: ## Crea el archivo .env a partir de .env.example con valores funcionales pa
 		sed \
 			-e 's|API_PORT=replace-with-.*|API_PORT=8080|' \
 			-e 's|API_ENV=replace-with-.*|API_ENV=dev|' \
-			-e 's|API_MOCKS=replace-with-.*|API_MOCKS=true|' \
+			-e 's|API_MOCKS=replace-with-.*|API_MOCKS=false|' \
 			-e 's|DATABASE_URL=replace-with-.*|DATABASE_URL=postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable|' \
 			-e 's|AUTH_JWKS_URL=replace-with-.*|AUTH_JWKS_URL=http://localhost:5161/.well-known/jwks.json|' \
 			-e 's|FRONTEND_URL=replace-with-.*|FRONTEND_URL=http://localhost:5120|' \
@@ -50,7 +50,7 @@ env: ## Crea el archivo .env a partir de .env.example con valores funcionales pa
 		sed \
 			-e 's|API_PORT=replace-with-.*|API_PORT=8080|' \
 			-e 's|API_ENV=replace-with-.*|API_ENV=dev|' \
-			-e 's|API_MOCKS=replace-with-.*|API_MOCKS=true|' \
+			-e 's|API_MOCKS=replace-with-.*|API_MOCKS=false|' \
 			-e 's|DATABASE_URL=replace-with-.*|DATABASE_URL=postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable|' \
 			-e 's|AUTH_JWKS_URL=replace-with-.*|AUTH_JWKS_URL=http://localhost:5161/.well-known/jwks.json|' \
 			-e 's|FRONTEND_URL=replace-with-.*|FRONTEND_URL=http://localhost:5120|' \

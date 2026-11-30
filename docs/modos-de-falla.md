@@ -54,7 +54,8 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
 - **Detección**: Timeout del cliente HTTP (`5 s` por defecto) o error de transporte al invocar `<SERVICIO>_URL`.
 - **Mitigación**:
   - Todo cliente HTTP hacia servicios externos (por ejemplo `DIGITALIZACION_URL`) fija un timeout explícito de **5 segundos** por defecto (`service.DefaultHTTPTimeout`), propaga el JWT (`Authorization`) y el encabezado `X-Request-ID`, y ante falla devuelve un error controlado sin colgar la request entrante.
-- **Verificación**: `apps/api/e2e/e2e_test.go` y `internal/api/api_test.go` ejecutan las peticiones a través de `service.NewHTTPClient()` verificando el timeout configurado de 5 segundos y la propagación automática de `X-Request-ID` y `Authorization`, mientras que en el frontend `estado-servicio.api.ts` y `pipeline-demo.api.ts` usan `AbortSignal.timeout(5000)` verificado ante fallas de red en `apps/web/src/App.test.tsx`.
+  - La única llamada real a otro servicio es la consulta de llaves a Usuarios y Roles (`AUTH_JWKS_URL`). Tiene un tiempo máximo de 5 segundos (`api.TiempoMaximoJWKS`). Si identidad no responde, la API arranca igual y rechaza los tokens con `401` en vez de quedar esperando.
+- **Verificación**: `internal/api/jwks_test.go` simula un servicio de identidad que no responde y comprueba que el arranque y la autenticación terminan dentro de ese plazo. `apps/api/e2e/e2e_test.go` y `internal/api/api_test.go` ejecutan las peticiones a través de `service.NewHTTPClient()` verificando el timeout configurado de 5 segundos y la propagación automática de `X-Request-ID` y `Authorization`, mientras que en el frontend `estado-servicio.api.ts` y `pipeline-demo.api.ts` usan `AbortSignal.timeout(5000)` verificado ante fallas de red en `apps/web/src/App.test.tsx`.
 
 ## 6. Operación sin registro de quién la hizo (Auditoría)
 
@@ -63,4 +64,4 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
   - Cada lote nuevo registra un evento en la tabla `auditoria` (migración `00002_auditoria.sql`) con `actor` (el `sub` del JWT), `accion` (`crear_lote`), `entidad`, `entidad_id`, `request_id`, `ocurrido_en` y un `detalle` con los totales del lote.
   - El evento se guarda en la misma transacción que el lote: si una de las dos escrituras falla, no se guarda ninguna.
   - Un reintento idempotente no cambia datos, así que no genera un evento nuevo.
-- **Verificación**: `internal/service/auditoria_test.go` y el e2e, que consulta la tabla `auditoria` directamente en PostgreSQL.
+- **Verificación**: `internal/service/auditoria_test.go` y el e2e, que consulta la tabla `auditoria` directamente en PostgreSQL. En el job `imagen`, `scripts/verificar-hito2.sh` repite la comprobación contra Compose con `API_MOCKS=false`.

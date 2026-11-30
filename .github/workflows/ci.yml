@@ -96,6 +96,14 @@ jobs:
           docker tag migrate:ci ms-gestor-de-info-migrate
           docker compose up -d --no-build --wait --wait-timeout 120
           bash scripts/verificar-hito1.sh
+      - name: Verificar el flujo real del Hito 2 sin datos simulados
+        env:
+          API_ENV: dev
+          API_MOCKS: 'false'
+        run: |
+          docker compose down -v
+          docker compose up -d --no-build --wait --wait-timeout 120
+          bash scripts/verificar-hito2.sh
       - name: Registrar fallas del entorno
         if: failure()
         run: docker compose logs --no-color

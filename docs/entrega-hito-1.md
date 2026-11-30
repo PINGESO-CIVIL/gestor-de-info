@@ -2,7 +2,7 @@
 
 ## Ejecutar la demostración
 
-Configura el `.env` local con `make env`. Si ya existe, define `API_ENV=dev` y `API_MOCKS=true` para esta demostración.
+Configura el `.env` local con `make env` y define `API_ENV=dev` y `API_MOCKS=true` para esta demostración. Desde el Hito 2, el valor por defecto es `API_MOCKS=false`.
 
 ```bash
 docker compose up -d --build
