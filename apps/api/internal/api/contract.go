@@ -88,7 +88,7 @@ type DirtyMocksOutput struct {
 	Body SolicitudLote `json:"body"`
 }
 
-func toStoreEntries(in []RegistroEntrada) []store.RegistroEntrada {
+func ConvertirRegistrosEntrada(in []RegistroEntrada) []store.RegistroEntrada {
 	out := make([]store.RegistroEntrada, len(in))
 	for i, r := range in {
 		out[i] = store.RegistroEntrada{

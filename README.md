@@ -1,5 +1,9 @@
 # Pipeline de Información · Grupo 2 · PINGESO
 
+La demostración del Hito 1 se inicia con `docker compose up -d --build`. El frontend está en `http://localhost:5120` y Swagger en `http://localhost:5121/api/docs`. El Compose de desarrollo activa `API_MOCKS=true`, con lotes en memoria y datos de ejemplo. Para el flujo persistente y autenticado se usa `API_MOCKS=false`.
+
+La [guía de entrega del Hito 1](docs/entrega-hito-1.md) contiene los comandos de comprobación, la evidencia y los pasos de release. Las [dependencias](docs/dependencias.md) incluyen los contratos reales copiados de identidad y OCR.
+
 Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas de arquitectura, contrato API-first y versiones exactas de `AGENTS.md`. Su objetivo en la Línea de Productos de Software es recibir datos masivos del **PT5, Extractor de Datos OCR**, limpiarlos, validarlos y almacenarlos en PostgreSQL para que el **PT1, Motor de Reportes**, pueda consumirlos.
 
 ## Índice
@@ -253,19 +257,17 @@ Cada hito se entrega como una release de GitHub en el repositorio de la organiza
 2. **Release.** Publicar una release desde ese tag con el `openapi.yaml` adjunto. En el Hito 2 se adjunta también el SBOM CycloneDX, generado con `trivy image --format cyclonedx`. Las notas de la release llevan los cambios y los enlaces de la tabla.
 3. **Issue de entrega.** Abrir un issue con la plantilla "Entrega Hito 1" o "Entrega Hito 2", marcar lo que se cumple y enlazar la release. El ayudante revisa en ese issue y lo cierra cuando aprueba.
 
-| Evidencia | Hito 1 | Hito 2 |
-| --- | --- | --- |
-| Commit evaluado | Tag `hito-1` en `main` | Tag `hito-2` en `main` |
-| Pipeline | Run en verde de ese commit | Run en verde de ese commit |
-| Contrato | `openapi.yaml` adjunto a la release | `openapi.yaml` adjunto y resultado de oasdiff contra `hito-1` |
-| SBOM | No se pide | CycloneDX adjunto a la release |
-| SonarQube | No se pide | Proyecto con el Quality Gate en verde para ese commit |
-| Modos de falla | `docs/modos-de-falla.md` | `docs/modos-de-falla.md` actualizado |
-| E2E | No se pide | Golden en `e2e/testdata/` y un run en rojo con la protección quitada |
+| Evidencia       | Hito 1                              | Hito 2                                                               |
+| --------------- | ----------------------------------- | -------------------------------------------------------------------- |
+| Commit evaluado | Tag `hito-1` en `main`              | Tag `hito-2` en `main`                                               |
+| Pipeline        | Run en verde de ese commit          | Run en verde de ese commit                                           |
+| Contrato        | `openapi.yaml` adjunto a la release | `openapi.yaml` adjunto y resultado de oasdiff contra `hito-1`        |
+| SBOM            | No se pide                          | CycloneDX adjunto a la release                                       |
+| SonarQube       | No se pide                          | Proyecto con el Quality Gate en verde para ese commit                |
+| Modos de falla  | `docs/modos-de-falla.md`            | `docs/modos-de-falla.md` actualizado                                 |
+| E2E             | No se pide                          | Golden en `e2e/testdata/` y un run en rojo con la protección quitada |
 
 Los tags `hito-*` quedan protegidos, así que no se pueden mover ni borrar. Lo que se cambie después del tag no cuenta para el hito.
-
-
 
 ## Escáneres obligatorios: SonarQube y Trivy (`AGENTS.md` sección 7)
 

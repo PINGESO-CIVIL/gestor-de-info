@@ -339,6 +339,54 @@ components:
         - rechazados
         - creado_en
       type: object
+    ProblemDetails:
+      additionalProperties: false
+      properties:
+        code:
+          description: Código identificador del error
+          examples:
+            - invalid_data
+          type: string
+        detail:
+          description: Explicación legible para el usuario
+          examples:
+            - La solicitud contiene datos inválidos
+          type: string
+        details:
+          description: Detalles adicionales por campo
+        instance:
+          description: Ruta de la petición que originó el problema
+          examples:
+            - /api/v1/lotes
+          type: string
+        request_id:
+          description: Identificador de correlación de la petición
+          examples:
+            - 550e8400-e29b-41d4-a716-446655440000
+          type: string
+        status:
+          description: Código de estado HTTP
+          examples:
+            - 400
+          format: int64
+          type: integer
+        title:
+          description: Resumen corto del tipo de problema
+          examples:
+            - Bad Request
+          type: string
+        type:
+          description: URI que identifica el tipo de problema
+          examples:
+            - https://api.pingeso.cl/problems/invalid_data
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - code
+      type: object
     Rechazo:
       additionalProperties: false
       properties:
@@ -478,6 +526,11 @@ components:
       in: cookie
       name: session
       type: apiKey
+    cookieSesion:
+      description: JWT emitido por Usuarios y Roles en la cookie sesion
+      in: cookie
+      name: sesion
+      type: apiKey
 info:
   description: Recibe lotes de registros desde el extractor OCR, los limpia y valida, y guarda los registros aceptados en PostgreSQL para que otros servicios, como el motor de reportes, los consulten.
   title: MS Gestor de Información API
@@ -494,12 +547,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
           description: OK
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+          description: PostgreSQL no disponible
         default:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       summary: Diagnóstico de salud del servicio y PostgreSQL
       tags:
         - Diagnóstico
@@ -543,9 +602,10 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       security:
+        - cookieSesion: []
         - cookieAuth: []
         - bearerAuth: []
         - {}
@@ -597,9 +657,10 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       security:
+        - cookieSesion: []
         - cookieAuth: []
         - bearerAuth: []
         - {}
@@ -633,9 +694,10 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       security:
+        - cookieSesion: []
         - cookieAuth: []
         - bearerAuth: []
         - {}
@@ -669,9 +731,10 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       security:
+        - cookieSesion: []
         - cookieAuth: []
         - bearerAuth: []
         - {}
@@ -726,13 +789,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SolicitudLote"
+            text/csv:
+              schema:
+                type: string
           description: OK
         default:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       summary: Generar lote simulado de datos sucios de OCR (solo entornos de desarrollo/prueba)
       tags:
         - Mocks
@@ -797,9 +863,10 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       security:
+        - cookieSesion: []
         - cookieAuth: []
         - bearerAuth: []
         - {}
@@ -833,9 +900,10 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       security:
+        - cookieSesion: []
         - cookieAuth: []
         - bearerAuth: []
         - {}
@@ -857,8 +925,8 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       summary: Liveness probe del contenedor API (vivo)
       tags:
         - Diagnóstico
@@ -872,12 +940,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
           description: OK
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+          description: PostgreSQL no disponible
         default:
           content:
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ErrorModel"
-          description: Error
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Error de la API según RFC 9457
       summary: Readiness probe del contenedor API con verificación de PostgreSQL
       tags:
         - Diagnóstico

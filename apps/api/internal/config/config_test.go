@@ -11,6 +11,7 @@ func setValidEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("API_PORT", "8080")
 	t.Setenv("API_ENV", "dev")
+	t.Setenv("API_MOCKS", "false")
 	t.Setenv("DATABASE_URL", "postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable")
 	t.Setenv("AUTH_JWKS_URL", "http://localhost:5101/api/v1/auth/jwks")
 	t.Setenv("FRONTEND_URL", "http://localhost:5120")
@@ -64,6 +65,19 @@ func TestLoadRejectsMissingOrInvalidMandatoryVariables(t *testing.T) {
 		mutate  func(t *testing.T)
 		wantMsg string
 	}{
+		{
+			name: "mocks en producción",
+			mutate: func(t *testing.T) {
+				t.Setenv("API_ENV", "prod")
+				t.Setenv("API_MOCKS", "true")
+			},
+			wantMsg: "API_MOCKS",
+		},
+		{
+			name:    "valor inválido de mocks",
+			mutate:  func(t *testing.T) { t.Setenv("API_MOCKS", "sí") },
+			wantMsg: "API_MOCKS",
+		},
 		{
 			name: "puerto no numérico",
 			mutate: func(t *testing.T) {

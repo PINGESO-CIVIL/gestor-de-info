@@ -403,6 +403,46 @@ export interface components {
              */
             referencia_externa: string;
         };
+        ProblemDetails: {
+            /**
+             * @description Código identificador del error
+             * @example invalid_data
+             */
+            code: string;
+            /**
+             * @description Explicación legible para el usuario
+             * @example La solicitud contiene datos inválidos
+             */
+            detail: string;
+            /** @description Detalles adicionales por campo */
+            details?: unknown;
+            /**
+             * @description Ruta de la petición que originó el problema
+             * @example /api/v1/lotes
+             */
+            instance?: string;
+            /**
+             * @description Identificador de correlación de la petición
+             * @example 550e8400-e29b-41d4-a716-446655440000
+             */
+            request_id?: string;
+            /**
+             * Format: int64
+             * @description Código de estado HTTP
+             * @example 400
+             */
+            status: number;
+            /**
+             * @description Resumen corto del tipo de problema
+             * @example Bad Request
+             */
+            title: string;
+            /**
+             * @description URI que identifica el tipo de problema
+             * @example https://api.pingeso.cl/problems/invalid_data
+             */
+            type: string;
+        };
         Rechazo: {
             /**
              * @description Folio normalizado o vacío
@@ -521,13 +561,22 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description Error */
+            /** @description PostgreSQL no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -561,13 +610,13 @@ export interface operations {
                     "application/json": components["schemas"]["ListaLotes"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -611,13 +660,13 @@ export interface operations {
                     "application/json": components["schemas"]["LoteDetalle"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -646,13 +695,13 @@ export interface operations {
                     "application/json": components["schemas"]["LoteDetalle"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -681,13 +730,13 @@ export interface operations {
                     "application/json": components["schemas"]["ListaRechazos"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -724,15 +773,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SolicitudLote"];
+                    "text/csv": string;
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -776,13 +826,13 @@ export interface operations {
                     "application/json": components["schemas"]["ListaRegistros"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -811,13 +861,13 @@ export interface operations {
                     "application/json": components["schemas"]["Registro"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -840,13 +890,13 @@ export interface operations {
                     "application/json": components["schemas"]["LivenessStatus"];
                 };
             };
-            /** @description Error */
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -869,13 +919,22 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description Error */
+            /** @description PostgreSQL no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+            /** @description Error de la API según RFC 9457 */
             default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

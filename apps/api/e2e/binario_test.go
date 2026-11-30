@@ -259,6 +259,7 @@ func levantarBinario(t *testing.T, dbURL, jwksURL string) string {
 	cmd.Env = append(os.Environ(),
 		"API_PORT="+puerto,
 		"API_ENV=test",
+		"API_MOCKS=false",
 		"DATABASE_URL="+dbURL,
 		"AUTH_JWKS_URL="+jwksURL,
 		"FRONTEND_URL=http://localhost:5120",

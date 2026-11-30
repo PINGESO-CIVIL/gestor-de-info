@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @pingeso-civil/gestor-de-info-ui dev",
-    "build": "pnpm --filter @pingeso-civil/gestor-de-info-ui build",
+    "build": "pnpm --filter @pingeso-civil/gestor-de-info-ui build && pnpm --filter @pingeso-civil/gestor-de-info-ui build:ui",
     "typecheck": "pnpm --filter @pingeso-civil/gestor-de-info-ui typecheck",
     "test": "pnpm --filter @pingeso-civil/gestor-de-info-ui test",
     "test:coverage": "pnpm --filter @pingeso-civil/gestor-de-info-ui test:coverage",
@@ -18,7 +18,8 @@
     "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\"",
     "format:check": "prettier --check \"apps/web/src/**/*.{ts,tsx,css}\"",
     "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build && cd apps/api && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./...",
-    "codegen": "cd apps/api && go run ./cmd/openapi > ../../contracts/openapi.yaml && cd ../web && pnpm openapi-typescript ../../contracts/openapi.yaml -o src/types/openapi.d.ts"
+    "codegen": "pnpm codegen:externos && cd apps/api && go run ./cmd/openapi > ../../contracts/openapi.yaml && cd ../web && pnpm openapi-typescript ../../contracts/openapi.yaml -o src/types/openapi.d.ts",
+    "codegen:externos": "cd apps/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2 -generate types,client -include-operation-ids obtenerJWKS -package identidad -o internal/client/identidad/client.gen.go ../../contracts/externos/identidad.yaml"
   },
   "devDependencies": {
     "lefthook": "catalog:",

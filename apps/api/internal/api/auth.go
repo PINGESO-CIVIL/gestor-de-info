@@ -21,7 +21,7 @@ const (
 )
 
 // Nombres de cookie HttpOnly aceptados para la sesión JWT.
-var sessionCookieNames = []string{"session", "access_token"}
+var sessionCookieNames = []string{"sesion", "session", "access_token"}
 
 type principalContextKey struct{}
 

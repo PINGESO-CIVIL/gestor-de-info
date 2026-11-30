@@ -27,7 +27,7 @@ export function App({ apiBaseUrl = '' }: AppProps = {}) {
               </svg>
             </div>
             <div>
-              <div className="badge-mini">PINGESO · Grupo 2 · Hito 0</div>
+              <div className="badge-mini">PINGESO · Grupo 2 · Hito 1</div>
               <h1 className="service-title">MS Gestor de Información</h1>
             </div>
           </div>
@@ -42,6 +42,11 @@ export function App({ apiBaseUrl = '' }: AppProps = {}) {
       </header>
 
       <main className="main-content">
+        <p>
+          <a href="?mocks=true">Probar con mocks MSW</a>
+          {' · '}
+          <a href="?">Conectar con el backend</a>
+        </p>
         <PipelineFeature
           apiBaseUrl={cleanBaseUrl}
           usuario="desarrollador-local"

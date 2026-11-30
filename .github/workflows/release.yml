@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
   packages: write
   id-token: write
 
@@ -17,7 +18,38 @@ env:
   SERVICIO: gestor-de-info
 
 jobs:
+  contrato:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verificar el commit y su pipeline en main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$commit" origin/main
+          run_id=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+            -f head_sha="$commit" -f branch=main -f event=push -f status=success \
+            --jq '.workflow_runs[0].id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::El commit de la release necesita un run de ci exitoso en main."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "calidad" or .name == "seguridad" or .name == "imagen")]' \
+            | jq -e 'length == 3 and all(.[]; .conclusion == "success")'
+          echo "Commit evaluado: $commit" >> "$GITHUB_STEP_SUMMARY"
+          echo "Pipeline: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id" >> "$GITHUB_STEP_SUMMARY"
+      - name: Adjuntar el contrato de la versión evaluada
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" contracts/openapi.yaml --clobber
+
   publicar:
+    needs: contrato
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,7 +155,7 @@ jobs:
           API_IMG="${REGISTRY}/${ORG}/${SERVICIO}-api"
           MIGRATE_IMG="${REGISTRY}/${ORG}/${SERVICIO}-migrate"
 
-          curl -fsSL -o /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          curl --proto '=https' --tlsv1.2 -fsSL -o /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
           chmod +x /usr/local/bin/cosign
 
           cosign sign --yes "${API_IMG}:${SHA_SHORT}"
@@ -136,15 +168,25 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION_CLEAN="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_NAME" == hito-* ]]; then
+            VERSION_CLEAN="0.${GITHUB_REF_NAME#hito-}.0"
+          fi
           cd apps/web
           npm pkg set version="${VERSION_CLEAN}"
-          pnpm publish --no-git-checks --registry=https://npm.pkg.github.com
+          pnpm build:ui
+          PAQUETE=$(node -p "require('./package.json').name")
+          if npm view "${PAQUETE}@${VERSION_CLEAN}" version --registry=https://npm.pkg.github.com; then
+            echo "La versión ${VERSION_CLEAN} ya está publicada."
+          else
+            pnpm publish --no-git-checks --registry=https://npm.pkg.github.com
+          fi
 
       - name: Adjuntar openapi.yaml, SBOMs y notas de cambios a la release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PREV_TAG="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          UI_VERSION=$(node -p "require('./apps/web/package.json').version")
           {
             echo "# Notas de cambios - ${GITHUB_REF_NAME}"
             echo ""
@@ -152,7 +194,7 @@ jobs:
             echo "- **Commit:** \`${GITHUB_SHA::7}\`"
             echo "- **Imagen API:** \`${REGISTRY}/${ORG}/${SERVICIO}-api:${GITHUB_SHA::7}\`"
             echo "- **Imagen Migrate:** \`${REGISTRY}/${ORG}/${SERVICIO}-migrate:${GITHUB_SHA::7}\`"
-            echo "- **Paquete UI:** \`@${ORG}/${SERVICIO}-ui@${GITHUB_REF_NAME#v}\`"
+            echo "- **Paquete UI:** \`@${ORG}/${SERVICIO}-ui@${UI_VERSION}\`"
             echo ""
             echo "## Cambios incluidos"
             echo ""
