@@ -2,7 +2,7 @@ packages:
   - 'apps/*'
 
 catalog:
-  '@base-ui/react': 1.6.0
+  '@base-ui/react': 1.9.0
   '@playwright/test': 1.62.0
   '@stoplight/prism-cli': 5.16.0
   '@tailwindcss/vite': 4.3.3
