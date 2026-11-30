@@ -11,13 +11,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mateo/ms-gestor-de-info/apps/api/internal/api"
-	"github.com/mateo/ms-gestor-de-info/apps/api/internal/config"
-	"github.com/mateo/ms-gestor-de-info/apps/api/internal/service"
-	"github.com/mateo/ms-gestor-de-info/apps/api/internal/store"
+	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/api"
+	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/config"
+	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/service"
+	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/store"
 )
 
-const shutdownTimeout = 10 * time.Second
+const (
+	shutdownTimeout = 10 * time.Second
+	nombreServicio  = "gestor-info"
+)
 
 var version = "dev"
 
@@ -72,21 +75,26 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	authenticator, authErr := api.NewJWKSAuthenticator(ctx, cfg.AuthJWKSURL)
-	if authErr != nil {
-		logger.Warn("JWKS no disponible al iniciar; las peticiones protegidas requerirán JWKS activo cuando RequireAuth esté habilitado",
-			slog.String("jwks_url", cfg.AuthJWKSURL),
-			slog.String("error", authErr.Error()),
-		)
+	requireAuth := cfg.APIEnv != "dev"
+	var authenticator *api.Authenticator
+	if requireAuth {
+		var authErr error
+		authenticator, authErr = api.NewJWKSAuthenticator(ctx, cfg.AuthJWKSURL)
+		if authErr != nil {
+			logger.Warn("JWKS no disponible al iniciar; las peticiones protegidas requerirán JWKS activo cuando RequireAuth esté habilitado",
+				slog.String("jwks_url", cfg.AuthJWKSURL),
+				slog.String("error", authErr.Error()),
+			)
+		}
 	}
 
 	router := api.NewRouter(
 		api.Options{
 			AllowedOrigins: cfg.AllowedOrigins,
 			Logger:         logger,
-			PublishDocs:    cfg.APIEnv == "dev",
+			PublishDocs:    cfg.APIEnv == "dev" || cfg.APIEnv == "test",
 			Authenticator:  authenticator,
-			RequireAuth:    cfg.APIEnv == "prod",
+			RequireAuth:    requireAuth,
 		},
 		api.Dependencies{
 			Health:  api.NewHealthHandler(healthService),
@@ -107,8 +115,7 @@ func run() error {
 	serverErr := make(chan error, 1)
 	go func() {
 		logger.Info("servidor iniciado",
-			slog.String("service", cfg.AppName),
-			slog.String("version", version),
+			slog.String("nombre", cfg.AppName),
 			slog.String("environment", cfg.AppEnv),
 			slog.String("api_env", cfg.APIEnv),
 			slog.String("addr", srv.Addr),
@@ -143,9 +150,8 @@ func newLogger(cfg *config.Config) *slog.Logger {
 	var level slog.Level
 	_ = level.UnmarshalText([]byte(cfg.LogLevel))
 
-	opts := &slog.HandlerOptions{Level: level}
-	if cfg.APIEnv == "dev" {
-		return slog.New(slog.NewTextHandler(os.Stdout, opts))
-	}
-	return slog.New(slog.NewJSONHandler(os.Stdout, opts))
+	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})).With(
+		slog.String("servicio", nombreServicio),
+		slog.String("version", version),
+	)
 }

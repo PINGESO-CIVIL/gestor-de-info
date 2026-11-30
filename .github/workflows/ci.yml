@@ -34,7 +34,9 @@ jobs:
         run: |
           if git cat-file -e origin/main:contracts/openapi.yaml 2>/dev/null; then
             git show origin/main:contracts/openapi.yaml > /tmp/base.yaml
-            go run github.com/oasdiff/oasdiff@${OASDIFF_VERSION} breaking /tmp/base.yaml contracts/openapi.yaml --fail-on ERR
+            # contracts/oasdiff-excepciones.txt: cambios puntuales revisados que oasdiff marca
+            # como incompatibles pero no cambian el comportamiento de la API (ver PR #56)
+            go run github.com/oasdiff/oasdiff@${OASDIFF_VERSION} breaking /tmp/base.yaml contracts/openapi.yaml --fail-on ERR --err-ignore contracts/oasdiff-excepciones.txt
           else
             echo "origin/main:contracts/openapi.yaml no existe todavía; se omite comparación inicial."
           fi
@@ -54,15 +56,15 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version-file: .nvmrc, cache: pnpm }
+        with: { node-version-file: .nvmrc }
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_VERSION: 8.30.1
+      # gitleaks 8.30.1 por CLI: gitleaks-action exige una licencia de pago en repos de
+      # organizaciones, el CLI no. Revisa todo el historial (fetch-depth: 0).
+      - name: Gitleaks
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner
       - run: cd apps/api && go run golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} ./...
       - run: pnpm audit --audit-level high
       - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0 (hadolint v2.15.1)
