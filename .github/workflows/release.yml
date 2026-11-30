@@ -11,24 +11,99 @@ permissions:
 env:
   TRIVY_VERSION: v0.76.1
   COSIGN_VERSION: v3.1.4
+  DOCKLE_VERSION: v0.4.15
   REGISTRY: ghcr.io
+  ORG: pingeso-civil
+  SERVICIO: gestor-de-info
 
 jobs:
   publicar:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
 
-      - name: Construir imágenes de publicación (api y migrate)
+      - uses: pnpm/action-setup@d9184bf108216479bc5a137cc391f4d7b14c870b # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://npm.pkg.github.com
+          scope: '@pingeso-civil'
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Verificar pipeline y contrato antes de publicar
         run: |
-          docker build --pull -f apps/api/Dockerfile --build-arg VERSION=${GITHUB_REF_NAME} -t ${REGISTRY}/${GITHUB_REPOSITORY}/api:${GITHUB_REF_NAME} .
-          docker build --pull -f apps/api/Dockerfile.migrate -t ${REGISTRY}/${GITHUB_REPOSITORY}/migrate:${GITHUB_REF_NAME} .
+          pnpm install --frozen-lockfile
+          cd apps/api && go mod verify && cd ../..
+          pnpm verify
+          pnpm codegen && git diff --exit-code
+
+      - name: Autenticar en GitHub Container Registry (ghcr.io)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GITHUB_TOKEN}" | docker login "${REGISTRY}" -u "${GITHUB_ACTOR}" --password-stdin
+
+      - name: Construir imágenes api y migrate etiquetadas con SHA corto y versión
+        run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          API_IMG="${REGISTRY}/${ORG}/${SERVICIO}-api"
+          MIGRATE_IMG="${REGISTRY}/${ORG}/${SERVICIO}-migrate"
+
+          docker build --pull -f apps/api/Dockerfile \
+            --build-arg VERSION="${SHA_SHORT}" \
+            -t "${API_IMG}:${SHA_SHORT}" \
+            -t "${API_IMG}:${GITHUB_REF_NAME}" .
+
+          docker build --pull -f apps/api/Dockerfile.migrate \
+            -t "${MIGRATE_IMG}:${SHA_SHORT}" \
+            -t "${MIGRATE_IMG}:${GITHUB_REF_NAME}" .
+
+      - name: Escanear imagen api con Trivy y Dockle antes de publicar
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-api:${{ github.ref_name }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Escanear imagen migrate con Trivy antes de publicar
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-migrate:${{ github.ref_name }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Verificar imagen api con Dockle
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            goodwithtech/dockle:${DOCKLE_VERSION} --exit-code 1 --exit-level warn \
+            "${REGISTRY}/${ORG}/${SERVICIO}-api:${GITHUB_REF_NAME}"
+
+      - name: Publicar imágenes api y migrate en GitHub Container Registry
+        run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          API_IMG="${REGISTRY}/${ORG}/${SERVICIO}-api"
+          MIGRATE_IMG="${REGISTRY}/${ORG}/${SERVICIO}-migrate"
+
+          docker push "${API_IMG}:${SHA_SHORT}"
+          docker push "${API_IMG}:${GITHUB_REF_NAME}"
+          docker push "${MIGRATE_IMG}:${SHA_SHORT}"
+          docker push "${MIGRATE_IMG}:${GITHUB_REF_NAME}"
 
       - name: Generar SBOM CycloneDX con Trivy (api)
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
-          image-ref: ${{ env.REGISTRY }}/${{ github.repository }}/api:${{ github.ref_name }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-api:${{ github.ref_name }}
           format: cyclonedx
           output: sbom-api.cdx.json
 
@@ -36,21 +111,69 @@ jobs:
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
-          image-ref: ${{ env.REGISTRY }}/${{ github.repository }}/migrate:${{ github.ref_name }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-migrate:${{ github.ref_name }}
           format: cyclonedx
           output: sbom-migrate.cdx.json
 
-      - name: Instalar Cosign ${{ env.COSIGN_VERSION }} y firmar artefactos SBOM
+      - name: Instalar Cosign ${{ env.COSIGN_VERSION }} y firmar imágenes y SBOMs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          SHA_SHORT="${GITHUB_SHA::7}"
+          API_IMG="${REGISTRY}/${ORG}/${SERVICIO}-api"
+          MIGRATE_IMG="${REGISTRY}/${ORG}/${SERVICIO}-migrate"
+
           curl -fsSL -o /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
           chmod +x /usr/local/bin/cosign
+
+          cosign sign --yes "${API_IMG}:${SHA_SHORT}"
+          cosign sign --yes "${MIGRATE_IMG}:${SHA_SHORT}"
           cosign sign-blob --yes --bundle sbom-api.cdx.json.sigstore.json sbom-api.cdx.json
           cosign sign-blob --yes --bundle sbom-migrate.cdx.json.sigstore.json sbom-migrate.cdx.json
-          gh release upload "${GITHUB_REF_NAME}" sbom-api.cdx.json sbom-api.cdx.json.sigstore.json sbom-migrate.cdx.json sbom-migrate.cdx.json.sigstore.json --clobber
 
-      - name: Adjuntar el contrato openapi.yaml a la release
+      - name: Publicar paquete de microcomponentes @pingeso-civil/gestor-de-info-ui en GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION_CLEAN="${GITHUB_REF_NAME#v}"
+          cd apps/web
+          npm pkg set version="${VERSION_CLEAN}"
+          npm publish --registry=https://npm.pkg.github.com
+
+      - name: Adjuntar openapi.yaml, SBOMs y notas de cambios a la release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${GITHUB_REF_NAME}" contracts/openapi.yaml --clobber
+        run: |
+          PREV_TAG="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          {
+            echo "# Notas de cambios - ${GITHUB_REF_NAME}"
+            echo ""
+            echo "- **Servicio:** \`${ORG}/${SERVICIO}\`"
+            echo "- **Commit:** \`${GITHUB_SHA::7}\`"
+            echo "- **Imagen API:** \`${REGISTRY}/${ORG}/${SERVICIO}-api:${GITHUB_SHA::7}\`"
+            echo "- **Imagen Migrate:** \`${REGISTRY}/${ORG}/${SERVICIO}-migrate:${GITHUB_SHA::7}\`"
+            echo "- **Paquete UI:** \`@${ORG}/${SERVICIO}-ui@${GITHUB_REF_NAME#v}\`"
+            echo ""
+            echo "## Cambios incluidos"
+            echo ""
+            if [ -n "${PREV_TAG}" ]; then
+              git log "${PREV_TAG}..${GITHUB_REF_NAME}" --pretty=format:"- %s (%h)"
+            else
+              git log -n 30 --pretty=format:"- %s (%h)"
+            fi
+            echo ""
+          } > release-notes.md
+
+          CURRENT_BODY="$(gh release view "${GITHUB_REF_NAME}" --json body -q .body || true)"
+          if [ -z "${CURRENT_BODY}" ]; then
+            gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
+          fi
+
+          gh release upload "${GITHUB_REF_NAME}" \
+            contracts/openapi.yaml \
+            release-notes.md \
+            sbom-api.cdx.json \
+            sbom-api.cdx.json.sigstore.json \
+            sbom-migrate.cdx.json \
+            sbom-migrate.cdx.json.sigstore.json \
+            --clobber

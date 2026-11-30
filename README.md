@@ -70,7 +70,7 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
 
 #### Frontend (`apps/web/`)
 
-- **React (`19.2.8`) + TypeScript (`6.0.3`) + Vite (`8.1.6`)**: Base para construir los microcomponentes autocontenidos (`@pingeso/ms-gestor-de-info-ui`) y el entorno de desarrollo local.
+- **React (`19.2.8`) + TypeScript (`6.0.3`) + Vite (`8.1.6`)**: Base para construir los microcomponentes autocontenidos (`@pingeso-civil/gestor-de-info-ui`) y el entorno de desarrollo local.
 - **Tailwind CSS (`4.3.3`) + Base UI (`1.6.0`)**: Sistema de estilos utilitarios y primitivas de interfaz accesibles.
 - **openapi-typescript (`7.13.0`) + openapi-fetch (`0.15.2`)**: Generan tipos TypeScript desde `contracts/openapi.yaml` y proveen un cliente HTTP tipado sin desincronización con el backend.
 - **TanStack Query (`5.101.4`) + React Hook Form (`7.83.0`)**: Manejo de estado asíncrono/caché de peticiones y gestión de formularios.
