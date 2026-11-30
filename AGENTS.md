@@ -551,3 +551,37 @@ Cada servicio se puede operar sin leer su código: expone salud, escribe logs es
 | 2. Refinamiento y calidad | 4 de diciembre            | Lógica real sin mocks, persistencia en PostgreSQL, umbrales de Trivy y SonarQube superados                                          |
 | Ensamblaje LPS            | 21 de diciembre           | APIs y microcomponentes de la base común listos para que cada grupo cliente los componga. Presentación de la derivación por cliente |
 | Cierre                    | 11 de enero               | Validación con clientes y notas finales                                                                                             |
+
+## 9. Convenciones de desarrollo y checklist de inicio
+
+### Convenciones
+
+- **Idioma:** identificadores y comentarios en español, en Go y en TypeScript. Endpoints en español y plural: `/api/usuarios`, `/api/usuarios/{id}/roles`.
+- **Ramas:** `main` protegida. Trabajo en `feat/<tema>`, `fix/<tema>`. Merge solo por PR con al menos una aprobación de otra persona del grupo y checks en verde.
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
+- **Formato:** Prettier sin punto y coma, ancho 90, y gofmt en Go. Lo aplica el hook.
+- **Dependencias JS:** versiones en el catalog de `pnpm-workspace.yaml`, nunca sueltas en `package.json`.
+- **Componentes UI:** `src/components/ui/` es generado por la CLI de shadcn y no se edita. Las variantes van en un wrapper en `src/components/`.
+- **Fechas:** la lógica con fechas se prueba también con `TZ=UTC` y `TZ=Pacific/Auckland`.
+
+### Pruebas
+
+E2E es el mecanismo principal y, en lo posible, el único. Reglas:
+
+1. Antes de programar algo que se prueba aislado, se escribe `docs/modos-de-falla.md`: cada falla posible, qué la impide y cómo se verifica.
+2. El e2e levanta el binario real de la API contra PostgreSQL real (Testcontainers o `TEST_DATABASE_URL`).
+3. El escenario es de dificultad media o alta: concurrencia, rechazos esperados, estados intermedios, operaciones encadenadas. Ejemplo: dos operaciones simultáneas sobre el último cupo disponible, y una debe ser rechazada.
+4. El e2e termina en un reporte determinista (sin ids ni fechas absolutas) comparado con un golden commiteado en `e2e/testdata/`.
+5. Antes de aceptar el e2e se rompe a propósito la protección (lock, validación, constraint) y se confirma que falla.
+
+### Checklist de inicio por grupo (Hito 0)
+
+- [ ] Crear `<servicio>` desde la plantilla y renombrar módulo Go, binario e imágenes
+- [ ] Proteger `main`: PR obligatorio, 1 aprobación, checks `calidad`, `seguridad` e `imagen` requeridos
+- [ ] `pnpm install`, `pnpm exec lefthook install`, instalar Gitleaks local y verificar que un commit con un secreto falso se bloquea
+- [ ] Copiar `.env.example` a `.env`, completar `replace-with-*` y levantar `docker compose up -d --build`
+- [ ] Crear el proyecto en SonarQube y cargar `SONAR_TOKEN` y `SONAR_HOST_URL` como secrets del repo
+- [ ] Primer pipeline en verde en `main`
+- [ ] Escribir `docs/modos-de-falla.md` del servicio
+- [ ] Borrador del contrato: structs en `internal/api/`, `pnpm codegen`, `contracts/openapi.yaml` publicado para los grupos que dependen de este servicio
+- [ ] Endpoints respondiendo con datos simulados (para el Hito 1)

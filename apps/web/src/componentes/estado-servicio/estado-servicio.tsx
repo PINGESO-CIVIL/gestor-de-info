@@ -1,3 +1,4 @@
+import { BotonAccion } from '@/components/boton-accion'
 import { useEstadoServicio } from './use-estado-servicio'
 
 export interface EstadoServicioProps {
@@ -27,15 +28,18 @@ export function EstadoServicio({ apiBaseUrl }: EstadoServicioProps) {
 
   return (
     <div className="estado-servicio-widget">
-      <div className="header-actions" style={{ marginBottom: '1rem', justifyContent: 'flex-end' }}>
-        <button
-          className="btn-refresh"
+      <div
+        className="header-actions"
+        style={{ marginBottom: '1rem', justifyContent: 'flex-end' }}
+      >
+        <BotonAccion
+          variante="refresh"
           type="button"
           onClick={() => void checkHealth()}
           disabled={loading}
         >
           {loading ? 'Verificando...' : 'Revisar Estado'}
-        </button>
+        </BotonAccion>
       </div>
 
       <section className={`banner ${overallStatusClass}`} aria-live="polite">
@@ -82,7 +86,9 @@ export function EstadoServicio({ apiBaseUrl }: EstadoServicioProps) {
             </div>
             <div className="metric-row">
               <span className="metric-label">Entorno</span>
-              <span className="metric-val mono">{health?.environment || 'detectando...'}</span>
+              <span className="metric-val mono">
+                {health?.environment || 'detectando...'}
+              </span>
             </div>
           </div>
         </div>
@@ -101,12 +107,15 @@ export function EstadoServicio({ apiBaseUrl }: EstadoServicioProps) {
           <div className="card-body">
             <div className="metric-row">
               <span className="metric-label">Motor</span>
-              <span className="metric-val">{health?.database?.engine || 'PostgreSQL'}</span>
+              <span className="metric-val">
+                {health?.database?.engine || 'PostgreSQL'}
+              </span>
             </div>
             <div className="metric-row">
               <span className="metric-label">Estado</span>
               <span className="metric-val">
-                {health?.database?.message || (backendConnected ? 'Sin respuesta' : 'Inaccesible')}
+                {health?.database?.message ||
+                  (backendConnected ? 'Sin respuesta' : 'Inaccesible')}
               </span>
             </div>
           </div>

@@ -138,7 +138,7 @@ jobs:
           VERSION_CLEAN="${GITHUB_REF_NAME#v}"
           cd apps/web
           npm pkg set version="${VERSION_CLEAN}"
-          npm publish --registry=https://npm.pkg.github.com
+          pnpm publish --no-git-checks --registry=https://npm.pkg.github.com
 
       - name: Adjuntar openapi.yaml, SBOMs y notas de cambios a la release
         env:

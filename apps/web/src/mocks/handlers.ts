@@ -14,7 +14,9 @@ export function createMockHealthResponse(connected = true): HealthResponse {
     database: {
       engine: 'PostgreSQL',
       connected,
-      message: connected ? 'Base de datos conectada y operativa' : 'PostgreSQL no está disponible',
+      message: connected
+        ? 'Base de datos conectada y operativa'
+        : 'PostgreSQL no está disponible',
     },
     role: 'Gestor de Información',
     line_of_work: {

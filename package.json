@@ -21,10 +21,10 @@
     "codegen": "cd apps/api && go run ./cmd/openapi > ../../contracts/openapi.yaml && cd ../web && pnpm openapi-typescript ../../contracts/openapi.yaml -o src/types/openapi.d.ts"
   },
   "devDependencies": {
-    "lefthook": "2.1.10",
-    "oxlint": "1.75.0",
-    "prettier": "3.9.6",
-    "prettier-plugin-tailwindcss": "0.8.1"
+    "lefthook": "catalog:",
+    "oxlint": "catalog:",
+    "prettier": "catalog:",
+    "prettier-plugin-tailwindcss": "catalog:"
   },
   "pnpm": {
     "overrides": {

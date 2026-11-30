@@ -46,7 +46,8 @@ export function useEstadoServicio(apiBaseUrl: string) {
   if (loading) bannerSubtitle = 'Consultando endpoint /api/health...'
   else if (backendConnected && dbConnected)
     bannerSubtitle = 'La API de Go está conectada a PostgreSQL.'
-  else if (backendConnected && !dbConnected && health) bannerSubtitle = health.database.message
+  else if (backendConnected && !dbConnected && health)
+    bannerSubtitle = health.database.message
 
   return {
     loading,
