@@ -17,6 +17,12 @@ El Compose del proveedor publica la API en `127.0.0.1:5161`. Desde el backend de
 
 OCR actúa como emisor de los lotes. Para esta operación consume `POST /api/v1/lotes` de nuestro contrato. PT2 no necesita llamar a la API de OCR para recibir esa información. Su contrato externo queda copiado como referencia de integración.
 
+## Compilación de las migraciones
+
+La imagen conserva Goose `v3.24.1`, compilado con el `go.mod` y `go.sum` del servicio y únicamente el driver PostgreSQL. `-mod=readonly` impide modificar el grafo durante el build. `godotenv v1.5.1` y `xflag v0.1.0` son dependencias de su CLI.
+
+La instalación aislada `go install ...@v3.24.1` indicada por la plantilla usa dependencias antiguas del módulo de Goose. Trivy detectó 28 vulnerabilidades HIGH/CRITICAL en ese binario, incluyendo pgx `v5.7.1`. La compilación usa pgx `v5.10.0` y los módulos corregidos ya fijados en este repositorio, sin cambiar la versión de Goose ni agregar excepciones al escáner. La prueba de Compose comprueba que el binario aplica las migraciones antes de iniciar la API.
+
 ## Demostración del Hito 1
 
 `API_MOCKS=true` con `API_ENV=dev` usa un store en memoria y un lote inicial con folios `DEMO-*`. Permite recorrer las operaciones del contrato mientras identidad y OCR se desarrollan en paralelo. PostgreSQL sigue determinando el resultado de `/readyz`.
