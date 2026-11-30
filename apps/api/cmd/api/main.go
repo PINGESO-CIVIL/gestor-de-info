@@ -75,21 +75,26 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	authenticator, authErr := api.NewJWKSAuthenticator(ctx, cfg.AuthJWKSURL)
-	if authErr != nil {
-		logger.Warn("JWKS no disponible al iniciar; las peticiones protegidas requerirán JWKS activo cuando RequireAuth esté habilitado",
-			slog.String("jwks_url", cfg.AuthJWKSURL),
-			slog.String("error", authErr.Error()),
-		)
+	requireAuth := cfg.APIEnv != "dev"
+	var authenticator *api.Authenticator
+	if requireAuth {
+		var authErr error
+		authenticator, authErr = api.NewJWKSAuthenticator(ctx, cfg.AuthJWKSURL)
+		if authErr != nil {
+			logger.Warn("JWKS no disponible al iniciar; las peticiones protegidas requerirán JWKS activo cuando RequireAuth esté habilitado",
+				slog.String("jwks_url", cfg.AuthJWKSURL),
+				slog.String("error", authErr.Error()),
+			)
+		}
 	}
 
 	router := api.NewRouter(
 		api.Options{
 			AllowedOrigins: cfg.AllowedOrigins,
 			Logger:         logger,
-			PublishDocs:    cfg.APIEnv == "dev",
+			PublishDocs:    cfg.APIEnv == "dev" || cfg.APIEnv == "test",
 			Authenticator:  authenticator,
-			RequireAuth:    cfg.APIEnv == "prod",
+			RequireAuth:    requireAuth,
 		},
 		api.Dependencies{
 			Health:  api.NewHealthHandler(healthService),

@@ -287,17 +287,90 @@ func TestErroresFueraDelContrato(t *testing.T) {
 	}
 }
 
-func TestMocksYDocsSoloEnDev(t *testing.T) {
-	rutaMocks := "/api/v1/mocks/datos-sucios"
-	if rec := do(newTestRouter(nil), http.MethodGet, rutaMocks, nil); rec.Code != http.StatusOK {
-		t.Errorf("%s debería publicarse en dev, código %d", rutaMocks, rec.Code)
+func TestMocksYDocsSoloEnDevYTest(t *testing.T) {
+	rutas := []string{"/api/docs", "/api/openapi.yaml", "/api/v1/mocks/datos-sucios"}
+	casos := []struct {
+		apiEnv string
+		want   int
+	}{
+		{"dev", http.StatusOK},
+		{"test", http.StatusOK},
+		{"prod", http.StatusNotFound},
+		{"otro", http.StatusNotFound},
 	}
-	prodRouter := NewRouter(Options{AllowedOrigins: []string{"http://localhost:3000"}, PublishDocs: false}, Dependencies{})
-	if rec := do(prodRouter, http.MethodGet, rutaMocks, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("%s no debería publicarse en producción, código %d", rutaMocks, rec.Code)
+
+	for _, tc := range casos {
+		t.Run("API_ENV="+tc.apiEnv, func(t *testing.T) {
+			publishDocs := tc.apiEnv == "dev" || tc.apiEnv == "test"
+			router := NewRouter(
+				Options{
+					AllowedOrigins: []string{"http://localhost:3000"},
+					Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
+					PublishDocs:    publishDocs,
+				},
+				Dependencies{},
+			)
+			for _, ruta := range rutas {
+				rec := do(router, http.MethodGet, ruta, nil)
+				if rec.Code != tc.want {
+					t.Errorf("API_ENV=%s %s: código %d, se esperaba %d", tc.apiEnv, ruta, rec.Code, tc.want)
+				}
+			}
+		})
 	}
-	if rec := do(prodRouter, http.MethodGet, "/api/docs", nil); rec.Code != http.StatusNotFound {
-		t.Errorf("/api/docs no debería publicarse fuera de dev, código %d", rec.Code)
+}
+
+func TestLoggerMiddlewareJSONStructuredOutput(t *testing.T) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, nil)).With(
+		slog.String("servicio", "gestor-info"),
+		slog.String("version", "abc1234"),
+	)
+	router := NewRouter(
+		Options{
+			AllowedOrigins: []string{"http://localhost:3000"},
+			Logger:         logger,
+			PublishDocs:    true,
+		},
+		Dependencies{
+			Batches: NewBatchHandler(service.NewBatchService(store.NewMemoryBatchStore())),
+		},
+	)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/lotes", strings.NewReader(`{"origen":"OCR","registros":[{"folio":"F-LOG-1","nombre":"Secreto Body","correo":"ana@example.com"}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(RequestIDHeader, "req-log-json-1")
+	req.Header.Set("Authorization", "Bearer token-super-secreto")
+	req.AddCookie(&http.Cookie{Name: "session", Value: "cookie-super-secreta"})
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /api/v1/lotes falló: %d", rec.Code)
+	}
+
+	rawLog := strings.TrimSpace(buf.String())
+	if rawLog == "" {
+		t.Fatal("se esperaba una línea de log JSON en stdout")
+	}
+	var entry map[string]any
+	if err := json.Unmarshal([]byte(rawLog), &entry); err != nil {
+		t.Fatalf("el log no es JSON válido: %v (%s)", err, rawLog)
+	}
+
+	for _, field := range []string{"servicio", "version", "request_id", "metodo", "ruta", "estado", "duracion_ms"} {
+		if _, ok := entry[field]; !ok {
+			t.Errorf("falta el campo obligatorio %q en el log JSON: %s", field, rawLog)
+		}
+	}
+	if entry["servicio"] != "gestor-info" || entry["version"] != "abc1234" || entry["request_id"] != "req-log-json-1" ||
+		entry["metodo"] != http.MethodPost || entry["ruta"] != "/api/v1/lotes" || entry["estado"] != float64(http.StatusCreated) {
+		t.Errorf("valores inesperados en log JSON: %+v", entry)
+	}
+	for _, secret := range []string{"token-super-secreto", "cookie-super-secreta", "Secreto Body"} {
+		if strings.Contains(rawLog, secret) {
+			t.Errorf("el log filtró información sensible (%q): %s", secret, rawLog)
+		}
 	}
 }
 

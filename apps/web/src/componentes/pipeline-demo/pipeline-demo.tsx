@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react'
+import { BotonAccion } from '@/components/boton-accion'
 import { usePipelineDemo } from './use-pipeline-demo'
 
 export interface PipelineDemoProps {
@@ -36,16 +37,16 @@ export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProp
         <span className="demo-label">PT2 · Datos simulados</span>
         <h2 id="titulo-prueba">Prueba el pipeline de información</h2>
         <p>
-          Procesa un lote simulado del extractor OCR y revisa qué registros quedarían listos para
-          importar.
+          Procesa un lote simulado del extractor OCR y revisa qué registros quedarían
+          listos para importar.
         </p>
       </header>
 
       <form className="batch-form" onSubmit={onSubmit}>
         <label htmlFor="lote-ocr">Lote de entrada en JSON</label>
         <p id="formato-lote">
-          Cada registro usa los campos <code>folio</code>, <code>nombre</code> y <code>correo</code>
-          .
+          Cada registro usa los campos <code>folio</code>, <code>nombre</code> y{' '}
+          <code>correo</code>.
         </p>
         <textarea
           id="lote-ocr"
@@ -57,12 +58,12 @@ export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProp
           onChange={(e) => handleInputChange(e.target.value)}
         />
         <div className="demo-actions">
-          <button className="run-button" type="submit">
+          <BotonAccion variante="run" type="submit">
             Procesar lote
-          </button>
-          <button className="reset-button" type="button" onClick={loadExample}>
+          </BotonAccion>
+          <BotonAccion variante="reset" type="button" onClick={loadExample}>
             Restaurar ejemplo
-          </button>
+          </BotonAccion>
         </div>
         {error ? (
           <p className="batch-error" role="alert">

@@ -58,7 +58,10 @@ export function App({ apiBaseUrl = '' }: AppProps = {}) {
           color: 'var(--text-dim)',
         }}
       >
-        <p>Proyecto de Ingeniería de Software (PINGESO) • Base de Microservicio Gestor de Info</p>
+        <p>
+          Proyecto de Ingeniería de Software (PINGESO) • Base de Microservicio Gestor de
+          Info
+        </p>
       </footer>
     </div>
   )

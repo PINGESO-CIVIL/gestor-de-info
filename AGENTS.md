@@ -515,3 +515,73 @@ trivy image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --e
 - [ ] `sonar-project.properties` commiteado con las rutas de cobertura
 - [ ] Pipeline con los jobs `calidad`, `seguridad` e `imagen` en verde
 - [ ] Enlace al pipeline y al proyecto SonarQube en el README o en la entrega del grupo
+
+## 8. Observabilidad, ambientes y publicación
+
+Cada servicio se puede operar sin leer su código: expone salud, escribe logs estructurados y propaga un id de request. La imagen y la configuración son las mismas en todos los ambientes.
+
+### Observabilidad mínima
+
+- **Logs:** `log/slog` en JSON a stdout, con `servicio`, `version`, `request_id`, `metodo`, `ruta`, `estado` y `duracion_ms`. Nunca se loguean contraseñas, tokens, cookies ni el cuerpo completo de requests.
+- **Correlación:** el gateway asigna `X-Request-Id` si no viene. Cada servicio lo propaga en las llamadas que hace a otros servicios.
+- **Salud:** `GET /healthz` responde si el proceso vive y `GET /readyz` responde 200 solo si PostgreSQL contesta. Ninguno requiere autenticación.
+- **Auditoría:** las operaciones que cambian datos de negocio registran quién, qué y cuándo en una tabla propia del servicio.
+
+### Ambientes
+
+| Ambiente | Dónde                             | Datos                  | `API_ENV` | Docs `/api/docs` |
+| -------- | --------------------------------- | ---------------------- | --------- | ---------------- |
+| Local    | `docker compose` con perfil `dev` | Seed de demo + Mailpit | `dev`     | Sí               |
+| CI       | Testcontainers en GitHub Actions  | Base nueva por test    | `test`    | Sí               |
+
+### Publicación
+
+- Cada versión publica en GitHub Container Registry las imágenes `api` y `migrate` que pasaron el pipeline, etiquetadas con el SHA corto del commit (`ghcr.io/<org>/<servicio>-api:<sha>`). Nada se reconstruye fuera del pipeline.
+- Los microcomponentes se publican como paquete npm versionado en GitHub Packages (`@<org>/<servicio>-ui`).
+- Cada release incluye el `openapi.yaml` de esa versión, el SBOM y las notas de cambios. Es lo que consumen los grupos cliente.
+- El orden de arranque es siempre `migrate` y después `api`. Si `migrate` falla, la API no parte.
+- El ambiente productivo de cada producto lo define cada grupo cliente y queda fuera de este documento.
+
+### Hitos
+
+| Hito                      | Fecha                     | Entregable verificable                                                                                                              |
+| ------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Entorno y seguridad    | Semana del 2 de noviembre | Repo creado desde la plantilla, pipeline en verde con Trivy y SonarQube                                                             |
+| 1. Implementación inicial | 13 de noviembre           | Contrato publicado y validado, endpoints respondiendo con mocks. Revisión con nota de la arquitectura                               |
+| 2. Refinamiento y calidad | 4 de diciembre            | Lógica real sin mocks, persistencia en PostgreSQL, umbrales de Trivy y SonarQube superados                                          |
+| Ensamblaje LPS            | 21 de diciembre           | APIs y microcomponentes de la base común listos para que cada grupo cliente los componga. Presentación de la derivación por cliente |
+| Cierre                    | 11 de enero               | Validación con clientes y notas finales                                                                                             |
+
+## 9. Convenciones de desarrollo y checklist de inicio
+
+### Convenciones
+
+- **Idioma:** identificadores y comentarios en español, en Go y en TypeScript. Endpoints en español y plural: `/api/usuarios`, `/api/usuarios/{id}/roles`.
+- **Ramas:** `main` protegida. Trabajo en `feat/<tema>`, `fix/<tema>`. Merge solo por PR con al menos una aprobación de otra persona del grupo y checks en verde.
+- **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`).
+- **Formato:** Prettier sin punto y coma, ancho 90, y gofmt en Go. Lo aplica el hook.
+- **Dependencias JS:** versiones en el catalog de `pnpm-workspace.yaml`, nunca sueltas en `package.json`.
+- **Componentes UI:** `src/components/ui/` es generado por la CLI de shadcn y no se edita. Las variantes van en un wrapper en `src/components/`.
+- **Fechas:** la lógica con fechas se prueba también con `TZ=UTC` y `TZ=Pacific/Auckland`.
+
+### Pruebas
+
+E2E es el mecanismo principal y, en lo posible, el único. Reglas:
+
+1. Antes de programar algo que se prueba aislado, se escribe `docs/modos-de-falla.md`: cada falla posible, qué la impide y cómo se verifica.
+2. El e2e levanta el binario real de la API contra PostgreSQL real (Testcontainers o `TEST_DATABASE_URL`).
+3. El escenario es de dificultad media o alta: concurrencia, rechazos esperados, estados intermedios, operaciones encadenadas. Ejemplo: dos operaciones simultáneas sobre el último cupo disponible, y una debe ser rechazada.
+4. El e2e termina en un reporte determinista (sin ids ni fechas absolutas) comparado con un golden commiteado en `e2e/testdata/`.
+5. Antes de aceptar el e2e se rompe a propósito la protección (lock, validación, constraint) y se confirma que falla.
+
+### Checklist de inicio por grupo (Hito 0)
+
+- [ ] Crear `<servicio>` desde la plantilla y renombrar módulo Go, binario e imágenes
+- [ ] Proteger `main`: PR obligatorio, 1 aprobación, checks `calidad`, `seguridad` e `imagen` requeridos
+- [ ] `pnpm install`, `pnpm exec lefthook install`, instalar Gitleaks local y verificar que un commit con un secreto falso se bloquea
+- [ ] Copiar `.env.example` a `.env`, completar `replace-with-*` y levantar `docker compose up -d --build`
+- [ ] Crear el proyecto en SonarQube y cargar `SONAR_TOKEN` y `SONAR_HOST_URL` como secrets del repo
+- [ ] Primer pipeline en verde en `main`
+- [ ] Escribir `docs/modos-de-falla.md` del servicio
+- [ ] Borrador del contrato: structs en `internal/api/`, `pnpm codegen`, `contracts/openapi.yaml` publicado para los grupos que dependen de este servicio
+- [ ] Endpoints respondiendo con datos simulados (para el Hito 1)
