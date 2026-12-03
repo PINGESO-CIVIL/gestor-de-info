@@ -89,7 +89,7 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | golang (build)                    | `1.26.11-alpine3.23`      | `sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a` |
 | node (build web)                  | `22.22.0-alpine3.23`      | `sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34` |
 | distroless (runtime api y web)    | `static-debian13:nonroot` | `sha256:f7f8f729987ad0fdf6b05eeeae94b26e6a0f613bdf46feea7fc40f7bd72953e6` |
-| alpine (runtime migrate)          | `3.23.7`                  | `sha256:ff7f0c727dd796aa36787bfcd9a64bf35a6ce72a73451b3359fde849b6703d63` |
+| alpine (runtime migrate)          | `3.23.8`                  | `sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2` |
 | postgres                          | `17.11`                   | `sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f` |
 | axllent/mailpit (solo perfil dev) | `v1.31.3`                 | `sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d` |
 
@@ -188,7 +188,7 @@ ENTRYPOINT ["/app/servicio"]
 
 ### Migraciones (`apps/api/Dockerfile.migrate`)
 
-Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.7` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
+Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.8` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
 
 ### Web (`apps/web/Dockerfile`)
 
