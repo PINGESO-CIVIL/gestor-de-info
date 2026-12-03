@@ -70,7 +70,7 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | @vitejs/plugin-react                        | 6.0.4         | `apps/web/package.json`                                     |
 | tailwindcss / @tailwindcss/vite             | 4.3.3         | `apps/web/package.json`                                     |
 | @base-ui/react (shadcn, estilo `base-nova`) | 1.6.0         | `apps/web/package.json`, `components.json`                  |
-| react-router                                | 8.3.0         | `apps/web/package.json`                                     |
+| react-router                                | 8.5.1         | `apps/web/package.json`                                     |
 | @tanstack/react-query                       | 5.101.4       | `apps/web/package.json`                                     |
 | react-hook-form                             | 7.83.0        | `apps/web/package.json`                                     |
 | openapi-fetch                               | 0.15.2        | `apps/web/package.json`                                     |

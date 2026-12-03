@@ -57,6 +57,12 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
   - La única llamada real a otro servicio es la consulta de llaves a Usuarios y Roles (`AUTH_JWKS_URL`). Tiene un tiempo máximo de 5 segundos (`api.TiempoMaximoJWKS`). Si identidad no responde, la API arranca igual y rechaza los tokens con `401` en vez de quedar esperando.
 - **Verificación**: `internal/api/jwks_test.go` simula un servicio de identidad que no responde y comprueba que el arranque y la autenticación terminan dentro de ese plazo. `apps/api/e2e/e2e_test.go` y `internal/api/api_test.go` ejecutan las peticiones a través de `service.NewHTTPClient()` verificando el timeout configurado de 5 segundos y la propagación automática de `X-Request-ID` y `Authorization`, mientras que en el frontend `estado-servicio.api.ts` y `pipeline-demo.api.ts` usan `AbortSignal.timeout(5000)` verificado ante fallas de red en `apps/web/src/App.test.tsx`.
 
+## 5.1 Prism no inicia por incompatibilidad de dependencias
+
+- **Síntoma**: el CLI termina al cargar `faker.address.city` antes de abrir el puerto del mock.
+- **Mitigación**: mantener Faker `10.5.0`, que corrige el hallazgo HIGH, y aplicar mediante `pnpm.patchedDependencies` el parche versionado de `postman-collection@4.5.0` para usar su API actual. El lockfile registra el hash del parche; Docker lo copia antes de instalar dependencias.
+- **Verificación**: `apps/web/src/mocks/externos.test.js` levanta el CLI instalado con los contratos de identidad y OCR y comprueba HTTP 200. También ejecuta los 118 generadores dinámicos de Postman para detectar métodos incompatibles. La auditoría y Trivy mantienen sus umbrales.
+
 ## 6. Operación sin registro de quién la hizo (Auditoría)
 
 - **Síntoma**: Se crea un lote y no queda constancia de quién lo envió ni cuándo.
