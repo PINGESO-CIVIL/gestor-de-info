@@ -93,6 +93,8 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | postgres                          | `17.11`                   | `sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f` |
 | axllent/mailpit (solo perfil dev) | `v1.31.3`                 | `sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d` |
 
+La etapa Alpine `runtime` de `apps/api/Dockerfile.migrate` fija `busybox`, `busybox-binsh` y `ssl_client` en `1.37.0-r31`, y `libcrypto3` y `libssl3` en `3.5.10-r0`. El servicio `seed` reutiliza esa etapa. Son las revisiones de seguridad para los hallazgos HIGH de BusyBox y OpenSSL; la imagen base 3.23.8 por sí sola conserva las revisiones anteriores.
+
 Para obtener un digest: `docker buildx imagetools inspect postgres:17.11 --format '{{json .Manifest.Digest}}'`. Se usa el digest del índice multi-arquitectura, no el de una plataforma.
 
 ### Reglas de fijación

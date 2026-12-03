@@ -93,7 +93,10 @@ services:
       - gestor_net
 
   seed:
-    image: alpine:3.23.8@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.migrate
+      target: runtime
     container_name: gestor_info_seed_dev
     profiles: ['dev']
     restart: 'no'
