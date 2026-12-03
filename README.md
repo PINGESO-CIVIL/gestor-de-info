@@ -316,6 +316,8 @@ Siguiendo la directriz de `AGENTS.md` sección 3 (_"Subir una versión es un PR 
 
 #### Dependencias auxiliares fijadas en el `catalog` de `pnpm-workspace.yaml` (`AGENTS.md` sección 9)
 
+**Prueba de compatibilidad de Prism.** Se conserva Faker `10.5.0` para Prism y se fija `5.5.3` únicamente en `postman-collection@4.5.0`, que usa su API antigua. El [aviso del proveedor GHSA-qxc2-j82w-r537](https://github.com/faker-js/faker/security/advisories/GHSA-qxc2-j82w-r537) delimita el rango a `>=8.4.0 <10.5.0`, pero `pnpm audit` aplica `<=10.4.0` y reporta la versión `5.5.3` como HIGH. Este ajuste es una prueba de compatibilidad y seguridad: requiere aprobar los controles del pipeline antes de integrarse y no agrega excepciones al escáner.
+
 Para cumplir la convención de `AGENTS.md` sección 9 (_"Dependencias JS: versiones en el catalog de `pnpm-workspace.yaml`, nunca sueltas en `package.json`"_), todas las dependencias del monorepo se declaran con `"catalog:"` en `package.json` y `apps/web/package.json`. Además de las herramientas listadas en las tablas de las secciones 3 y 6 de `AGENTS.md`, el catálogo fija las siguientes 4 dependencias auxiliares de tipado y pruebas de frontend con **0 vulnerabilidades `HIGH` o `CRITICAL`** verificadas por `pnpm audit --audit-level high` y `trivy fs`:
 
 | Paquete en `catalog:`     | Versión exacta | Uso en `apps/web`                                                                                             |
