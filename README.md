@@ -46,7 +46,7 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
 │   │   ├── db/queries/         # consultas SQL para sqlc
 │   │   ├── e2e/                # pruebas e2e + testdata/*.golden.md
 │   │   ├── Dockerfile          # golang:1.26.11-alpine3.23 -> distroless static-debian13:nonroot
-│   │   └── Dockerfile.migrate  # goose v3.24.1 sobre alpine:3.23.7
+│   │   └── Dockerfile.migrate  # goose v3.24.1 sobre alpine:3.23.8
 │   └── web/
 │       ├── src/componentes/    # microcomponentes React (<nombre>.tsx, <nombre>.api.ts, use-<nombre>.ts)
 │       ├── src/components/ui/  # primitivas UI generadas por la CLI de shadcn (base-nova), no se editan
@@ -314,13 +314,19 @@ Siguiendo la directriz de `AGENTS.md` sección 3 (_"Subir una versión es un PR 
 | **`lodash`** _(transitiva)_           | `<=4.17.23`                              | `4.18.0`                                  | `package.json` (`pnpm.overrides`), `pnpm-lock.yaml`                                      | Remediación de `GHSA-r5fr-rjxr-66jc` (severidad `HIGH`: inyección de código vía `_.template`), introducida transitivamente por `@stoplight/prism-cli > ... > postman-collection`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | **`@faker-js/faker`** _(transitiva)_  | `<=10.4.0`                               | `10.5.0`                                  | `package.json` (`pnpm.overrides`), `pnpm-lock.yaml`                                      | Remediación de `GHSA-qxc2-j82w-r537` (severidad `HIGH`: ejecución arbitraria de código en `helpers.fake`), introducida transitivamente por `@stoplight/prism-cli > ... > postman-collection`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
+**Alpine de migraciones y seed:** `3.23.8`, con digest del índice multi-arquitectura fijado en Dockerfile y `AGENTS.md`. La etapa `runtime` instala BusyBox, busybox-binsh y ssl_client `1.37.0-r31`, y libcrypto3 y libssl3 `3.5.10-r0`, porque la imagen base todavía contiene las revisiones anteriores. Esas revisiones corrigen los siete HIGH detectados por Trivy. El seed construye la misma etapa `runtime`, sin incluir Goose ni las migraciones.
+
+**React Router:** `8.3.0` → `8.5.1` en el catálogo y `AGENTS.md`, para corregir los HIGH `GHSA-2rq8-3rm6-2w8f`, `GHSA-qhgm-jj2j-75wj` y `GHSA-x8j4-g9rr-8j87`. Los tipos React y React DOM se alinean en `19.2.0`, requeridos por su nueva versión.
+
 #### Dependencias auxiliares fijadas en el `catalog` de `pnpm-workspace.yaml` (`AGENTS.md` sección 9)
+
+**Compatibilidad de Prism.** Se mantiene Faker `10.5.0` y se adapta `postman-collection@4.5.0` mediante el parche reproducible `patches/postman-collection@4.5.0.patch`. El parche actualiza la importación y los nombres de la API de Faker; no restaura la versión vulnerable ni silencia escáneres. `pnpm install --frozen-lockfile` comprueba su hash y lo aplica también con `ignore-scripts=true`. Las pruebas de mocks arrancan Prism con ambos contratos externos y ejecutan los 118 generadores de Postman. El parche debe revisarse cuando se actualice Postman o Faker.
 
 Para cumplir la convención de `AGENTS.md` sección 9 (_"Dependencias JS: versiones en el catalog de `pnpm-workspace.yaml`, nunca sueltas en `package.json`"_), todas las dependencias del monorepo se declaran con `"catalog:"` en `package.json` y `apps/web/package.json`. Además de las herramientas listadas en las tablas de las secciones 3 y 6 de `AGENTS.md`, el catálogo fija las siguientes 4 dependencias auxiliares de tipado y pruebas de frontend con **0 vulnerabilidades `HIGH` o `CRITICAL`** verificadas por `pnpm audit --audit-level high` y `trivy fs`:
 
 | Paquete en `catalog:`     | Versión exacta | Uso en `apps/web`                                                                                             |
 | ------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
-| **`@types/react`**        | `19.0.10`      | Definiciones de tipos TypeScript para React `19.2.8` requeridas por `tsc --noEmit`.                           |
-| **`@types/react-dom`**    | `19.0.4`       | Definiciones de tipos TypeScript para `react-dom` `19.2.8` (`createRoot`, `client`).                          |
+| **`@types/react`**        | `19.2.0`       | Definiciones de tipos TypeScript para React `19.2.8` requeridas por `tsc --noEmit`.                           |
+| **`@types/react-dom`**    | `19.2.0`       | Definiciones de tipos TypeScript para `react-dom` `19.2.8` (`createRoot`, `client`).                          |
 | **`@vitest/coverage-v8`** | `4.1.10`       | Proveedor de cobertura V8 alineado con `vitest@4.1.10` para emitir `apps/web/coverage/lcov.info` (SonarQube). |
 | **`jsdom`**               | `29.0.0`       | Entorno DOM simulado en Node.js para las pruebas de microcomponentes React en Vitest.                         |

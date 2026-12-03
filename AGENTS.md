@@ -70,7 +70,7 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | @vitejs/plugin-react                        | 6.0.4         | `apps/web/package.json`                                     |
 | tailwindcss / @tailwindcss/vite             | 4.3.3         | `apps/web/package.json`                                     |
 | @base-ui/react (shadcn, estilo `base-nova`) | 1.6.0         | `apps/web/package.json`, `components.json`                  |
-| react-router                                | 8.3.0         | `apps/web/package.json`                                     |
+| react-router                                | 8.5.1         | `apps/web/package.json`                                     |
 | @tanstack/react-query                       | 5.101.4       | `apps/web/package.json`                                     |
 | react-hook-form                             | 7.83.0        | `apps/web/package.json`                                     |
 | openapi-fetch                               | 0.15.2        | `apps/web/package.json`                                     |
@@ -89,9 +89,11 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | golang (build)                    | `1.26.11-alpine3.23`      | `sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a` |
 | node (build web)                  | `22.22.0-alpine3.23`      | `sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34` |
 | distroless (runtime api y web)    | `static-debian13:nonroot` | `sha256:f7f8f729987ad0fdf6b05eeeae94b26e6a0f613bdf46feea7fc40f7bd72953e6` |
-| alpine (runtime migrate)          | `3.23.7`                  | `sha256:ff7f0c727dd796aa36787bfcd9a64bf35a6ce72a73451b3359fde849b6703d63` |
+| alpine (runtime migrate)          | `3.23.8`                  | `sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2` |
 | postgres                          | `17.11`                   | `sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f` |
 | axllent/mailpit (solo perfil dev) | `v1.31.3`                 | `sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d` |
+
+La etapa Alpine `runtime` de `apps/api/Dockerfile.migrate` fija `busybox`, `busybox-binsh` y `ssl_client` en `1.37.0-r31`, y `libcrypto3` y `libssl3` en `3.5.10-r0`. El servicio `seed` reutiliza esa etapa. Son las revisiones de seguridad para los hallazgos HIGH de BusyBox y OpenSSL; la imagen base 3.23.8 por sí sola conserva las revisiones anteriores.
 
 Para obtener un digest: `docker buildx imagetools inspect postgres:17.11 --format '{{json .Manifest.Digest}}'`. Se usa el digest del índice multi-arquitectura, no el de una plataforma.
 
@@ -188,7 +190,7 @@ ENTRYPOINT ["/app/servicio"]
 
 ### Migraciones (`apps/api/Dockerfile.migrate`)
 
-Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.7` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
+Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.8` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
 
 ### Web (`apps/web/Dockerfile`)
 

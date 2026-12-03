@@ -4,6 +4,7 @@ WORKDIR /src
 RUN corepack enable && corepack prepare pnpm@10.13.1 --activate
 COPY .npmrc package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/package.json ./apps/web/package.json
+COPY patches/ ./patches/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY apps/web/ ./apps/web/
