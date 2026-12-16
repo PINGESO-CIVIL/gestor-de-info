@@ -71,6 +71,7 @@ func newSPAHandler(staticDir string, proxy http.Handler) http.Handler {
 
 		if r.URL.Path == "/healthz" {
 			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
 				w.WriteHeader(http.StatusMethodNotAllowed)
 				return
 			}
@@ -85,14 +86,23 @@ func newSPAHandler(staticDir string, proxy http.Handler) http.Handler {
 			return
 		}
 
-		if strings.HasPrefix(r.URL.Path, "/assets/") {
-			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
 		}
 
 		cleanPath := filepath.Clean(r.URL.Path)
 		fullPath := filepath.Join(staticDir, cleanPath)
 		if info, err := os.Stat(fullPath); err == nil && !info.IsDir() {
+			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
 			fs.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/assets/") || filepath.Ext(cleanPath) != "" {
+			http.NotFound(w, r)
 			return
 		}
 

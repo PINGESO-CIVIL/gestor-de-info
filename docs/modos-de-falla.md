@@ -65,3 +65,27 @@ Este documento describe los modos de falla previstos para el microservicio **Ges
   - El evento se guarda en la misma transacción que el lote: si una de las dos escrituras falla, no se guarda ninguna.
   - Un reintento idempotente no cambia datos, así que no genera un evento nuevo.
 - **Verificación**: `internal/service/auditoria_test.go` y el e2e, que consulta la tabla `auditoria` directamente en PostgreSQL. En el job `imagen`, `scripts/verificar-hito2.sh` repite la comprobación contra Compose con `API_MOCKS=false`.
+
+## 7. Estado HTTP que oculta un fallo
+
+- **Síntoma**: una respuesta anuncia éxito aunque no existe el servicio requerido, falla la serialización JSON o se produce un panic después de comenzar a construir la respuesta. Un archivo web inexistente también puede confundirse con la página principal si responde `200`.
+- **Mitigación**: las respuestas de la API se preparan antes de enviarlas. Los errores usan `application/problem+json` y el campo `status` coincide con el estado HTTP. Una dependencia no configurada o un fallo inesperado devuelve `500`; el agotamiento de reintentos por conflictos devuelve `409`. Un CSV que supera 5 MB devuelve `413`, incluso si el exceso está en su encabezado. Los métodos no admitidos devuelven `405` con `Allow`; únicamente una preflight CORS recibe `204`. Los archivos estáticos que no existen devuelven `404`, y el fallback de la SPA queda reservado a rutas de navegación.
+- **Verificación**: `internal/api/http_status_test.go` prueba solicitudes HTTP ante fallos de servicio, errores de serialización y panics, además de métodos y CSV excesivos. `apps/web/server_test.go` comprueba archivos faltantes, navegación y propagación de errores del backend.
+
+| Resultado                                                          | HTTP  |
+| ------------------------------------------------------------------ | ----- |
+| Consulta exitosa o reintento idempotente con el resultado original | `200` |
+| Lote creado, incluyendo su clasificación de registros rechazados   | `201` |
+| Preflight CORS                                                     | `204` |
+| Solicitud o UUID inválido                                          | `400` |
+| Autenticación ausente o inválida                                   | `401` |
+| Permiso insuficiente                                               | `403` |
+| Recurso o archivo inexistente                                      | `404` |
+| Método no admitido                                                 | `405` |
+| Conflicto de idempotencia o demasiados conflictos concurrentes     | `409` |
+| Cuerpo mayor a 5 MB                                                | `413` |
+| Tipo de contenido no soportado                                     | `415` |
+| Fallo interno, serialización fallida o dependencia no configurada  | `500` |
+| Diagnóstico con PostgreSQL indisponible                            | `503` |
+
+Un rechazo individual es parte del resultado de procesar un lote creado y conserva `201`. Un fallo de la operación completa devuelve un estado de error. `/healthz` conserva `200` mientras el proceso vive; `/readyz` y `/api/health` devuelven `503` cuando PostgreSQL falla.
