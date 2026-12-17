@@ -24,8 +24,8 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
 
 | Componente             | Tecnología y Versión Exacta                                                                                        | Ubicación                |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| **Backend**            | Go `1.26.11` (`go 1.26.0` + `toolchain go1.26.11`), Huma `v2.34.1`, pgx `v5.10.0`, sqlc `v1.29.0`, goose `v3.24.1` | `apps/api/`              |
-| **Frontend**           | Node `22.22.0`, pnpm `10.13.1`, React `19.2.8`, TypeScript `6.0.3`, Vite `8.1.6`, Tailwind `4.3.3`                 | `apps/web/`              |
+| **Backend**            | Go `1.26.12` (`go 1.26.0` + `toolchain go1.26.12`), Huma `v2.34.1`, pgx `v5.10.0`, sqlc `v1.29.0`, goose `v3.24.1` | `apps/api/`              |
+| **Frontend**           | Node `22.22.0`, pnpm `10.13.1`, React `19.2.8`, TypeScript `6.0.3`, Vite `8.1.7`, Tailwind `4.3.3`                 | `apps/web/`              |
 | **Base de datos**      | PostgreSQL `17.11`                                                                                                 | `docker-compose.yaml`    |
 | **Contrato API-first** | OpenAPI 3.1.0 generado desde structs de Huma y commiteado                                                          | `contracts/openapi.yaml` |
 | **Modos de falla**     | Documentación de resiliencia, idempotencia y timeouts                                                              | `docs/modos-de-falla.md` |
@@ -45,8 +45,8 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
 │   │   ├── db/migrations/      # migraciones goose
 │   │   ├── db/queries/         # consultas SQL para sqlc
 │   │   ├── e2e/                # pruebas e2e + testdata/*.golden.md
-│   │   ├── Dockerfile          # golang:1.26.11-alpine3.23 -> distroless static-debian13:nonroot
-│   │   └── Dockerfile.migrate  # goose v3.24.1 sobre alpine:3.23.7
+│   │   ├── Dockerfile          # golang:1.26.12-alpine3.24 -> distroless static-debian13:nonroot
+│   │   └── Dockerfile.migrate  # goose v3.24.1 sobre alpine:3.23.8
 │   └── web/
 │       ├── src/componentes/    # microcomponentes React (<nombre>.tsx, <nombre>.api.ts, use-<nombre>.ts)
 │       ├── src/components/ui/  # primitivas UI generadas por la CLI de shadcn (base-nova), no se editan
@@ -67,7 +67,7 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
 
 #### Backend (`apps/api/`)
 
-- **Go (`1.26.11`)**: Lenguaje principal del servicio y del servidor estático (`spa-server`) del frontend en producción.
+- **Go (`1.26.12`)**: Lenguaje principal del servicio y del servidor estático (`spa-server`) del frontend en producción.
 - **Huma (`v2.34.1`)**: Framework HTTP y generador del contrato **OpenAPI 3.1** directamente desde structs de Go (enfoque _API-first_).
 - **pgx (`v5.10.0`)**: Driver y pool de conexiones de alto rendimiento para PostgreSQL.
 - **sqlc (`v1.29.0`)**: Compilador que transforma consultas SQL (`db/queries/*.sql`) en código Go fuertemente tipado (`internal/repository/`).
@@ -110,7 +110,7 @@ Para trabajar en el repositorio debes instalar las siguientes herramientas respe
 2. **Docker, Docker Compose v2 y Docker Buildx**:
    - **Importante sobre `docker-buildx`**: Debes tener instalado el plugin **Buildx** (`docker buildx version`). En muchas distribuciones de Linux viene en un paquete separado (ej. `docker-buildx-plugin` o `docker-buildx`). Es obligatorio porque nuestros Dockerfiles usan características avanzadas de BuildKit (`# syntax=docker/dockerfile:1.7`, cachés con `RUN --mount=type=cache` y variables multi-arquitectura `--platform=$BUILDPLATFORM`), además de usarse para consultar digests multi-arquitectura (`docker buildx imagetools inspect`).
 3. **GNU Make**: Para utilizar los comandos del `Makefile` (incluido en Linux/macOS; en Windows usar WSL2).
-4. **Go `1.26.11`**: Requerido para compilar el backend, correr pruebas y ejecutar herramientas como `sqlc`, `goose`, `govulncheck` y `oasdiff`.
+4. **Go `1.26.12`**: Requerido para compilar el backend, correr pruebas y ejecutar herramientas como `sqlc`, `goose`, `govulncheck` y `oasdiff`.
 5. **Node.js `22.22.0`**: Recomendado instalarlo mediante `nvm` o `fnm` (el repositorio incluye `.nvmrc`, por lo que basta correr `nvm use`).
 6. **pnpm `10.13.1`**: Gestor de paquetes del monorepo. Puedes activarlo con Node ejecutando:
    ```bash
@@ -324,3 +324,9 @@ Para cumplir la convención de `AGENTS.md` sección 9 (_"Dependencias JS: versio
 | **`@types/react-dom`**    | `19.0.4`       | Definiciones de tipos TypeScript para `react-dom` `19.2.8` (`createRoot`, `client`).                          |
 | **`@vitest/coverage-v8`** | `4.1.10`       | Proveedor de cobertura V8 alineado con `vitest@4.1.10` para emitir `apps/web/coverage/lcov.info` (SonarQube). |
 | **`jsdom`**               | `29.0.0`       | Entorno DOM simulado en Node.js para las pruebas de microcomponentes React en Vitest.                         |
+
+### Parches de seguridad del 17 de diciembre de 2026
+
+El PR de correcciones HTTP requiere Go `1.26.12` para resolver `GO-2026-7037`, `GO-2026-7039`, `GO-2026-7049`, `GO-2026-7051` y `GO-2026-7052`. Las tres imágenes compilan con `golang:1.26.12-alpine3.24`, fijada por el digest del índice multi-arquitectura; no existe el tag `1.26.12-alpine3.23`.
+
+La dependencia transitiva `github.com/klauspost/compress` queda en `v1.20.2` por `CVE-2026-116591`. El catálogo fija Vite `8.1.7` (`GHSA-p4f5-76q4-ffq7`) y React Router `8.5.1` (`GHSA-2rq8-3rm6-2w8f`, `GHSA-qhgm-jj2j-75wj`, `GHSA-x8j4-g9rr-8j87`). La imagen de migraciones y el seed usan Alpine `3.23.8`. El runtime de migraciones actualiza BusyBox a `1.37.0-r33` y OpenSSL a `3.5.10-r0`, con versiones exactas, por `CVE-2026-140044`, `CVE-2026-38754`, `CVE-2026-107494` y `CVE-2026-124709`. Los umbrales y las reglas de los escáneres se mantienen.

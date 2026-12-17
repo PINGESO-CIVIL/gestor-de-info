@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type { components } from '../types/openapi'
+import { crearMockLotes } from './lotes'
 
 type HealthResponse = components['schemas']['HealthResponse']
 type LoteDetalle = components['schemas']['LoteDetalle']
@@ -42,18 +43,8 @@ const lote: LoteDetalle = {
   ],
 }
 
-function noEncontrado() {
-  return HttpResponse.json(
-    {
-      type: 'about:blank',
-      title: 'Not Found',
-      status: 404,
-      detail: 'Recurso inexistente',
-      code: 'not_found',
-    },
-    { status: 404, headers: { 'Content-Type': 'application/problem+json' } }
-  )
-}
+const lotesMock = crearMockLotes(lote, registros)
+export const reiniciarMocks = lotesMock.reiniciar
 
 export function createMockHealthResponse(connected = true): HealthResponse {
   return {
@@ -88,34 +79,21 @@ export const handlers = [
   http.get('*/api/health', () => {
     return HttpResponse.json(createMockHealthResponse(true), { status: 200 })
   }),
-  http.post('*/api/v1/lotes', () => HttpResponse.json(lote, { status: 201 })),
-  http.get('*/api/v1/lotes', () =>
-    HttpResponse.json({ total: 1, pagina: 1, tamano_pagina: 50, elementos: [lote] })
-  ),
-  http.get('*/api/v1/lotes/:id/rechazos', ({ params }) =>
-    params.id === loteId
-      ? HttpResponse.json({ elementos: lote.rechazos })
-      : noEncontrado()
-  ),
-  http.get('*/api/v1/lotes/:id', ({ params }) =>
-    params.id === loteId ? HttpResponse.json(lote) : noEncontrado()
-  ),
-  http.get('*/api/v1/registros', () =>
-    HttpResponse.json({ total: 2, pagina: 1, tamano_pagina: 50, elementos: registros })
-  ),
-  http.get('*/api/v1/registros/:id', ({ params }) => {
-    const registro = registros.find((item) => item.id === params.id)
-    return registro ? HttpResponse.json(registro) : noEncontrado()
-  }),
+  ...lotesMock.handlers,
   http.get('*/api/v1/mocks/datos-sucios', ({ request }) => {
     const query = new URL(request.url).searchParams
-    const cantidad = Number(query.get('cantidad') ?? 20)
+    const cantidadTexto = query.get('cantidad') ?? '20'
+    const cantidad = Number(cantidadTexto)
     const formato = query.get('formato') ?? 'json'
+    const semilla = query.get('semilla')
     if (
+      !/^[+-]?\d+$/.test(cantidadTexto) ||
       !Number.isInteger(cantidad) ||
       cantidad < 1 ||
       cantidad > 5000 ||
-      !['json', 'csv'].includes(formato)
+      !['json', 'csv'].includes(formato) ||
+      (semilla !== null &&
+        (!/^\d+$/.test(semilla) || BigInt(semilla) > 18446744073709551615n))
     ) {
       return HttpResponse.json(
         {

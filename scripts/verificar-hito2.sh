@@ -51,15 +51,15 @@ codigo=$(enviar "$clave" "$(lote_json "otra-ref-$sufijo")")
 test "$codigo" = '409'
 echo "Reintento idempotente y conflicto con otro contenido"
 
+consulta_totales='SELECT (SELECT count(*) FROM lotes), (SELECT count(*) FROM registros), (SELECT count(*) FROM rechazos), (SELECT count(*) FROM auditoria)'
+totales_antes=$(consultar_db "$consulta_totales")
 codigo=$(enviar "$clave-b" "$(lote_json "ref-b-$sufijo")")
-test "$codigo" = '201'
-jq -e '.aceptados == 0' "$temporal/respuesta.json" > /dev/null
-lote_b=$(jq -er '.id' "$temporal/respuesta.json")
-curl --fail --silent --show-error "$base/api/v1/lotes/$lote_b/rechazos" \
-  | jq -e '[.elementos[].motivos[]] | index("folio_ya_registrado") != null' > /dev/null
+test "$codigo" = '422'
+jq -e '.status == 422 and .code == "no_valid_records" and .details.aceptados == 0 and .details.rechazados == 3 and ([.details.rechazos[].motivos[]] | index("folio_ya_registrado") != null)' "$temporal/respuesta.json" > /dev/null
+test "$(consultar_db "$consulta_totales")" = "$totales_antes"
 echo "Folio ya registrado rechazado en un lote posterior"
 
-test "$(consultar_db "SELECT count(*) FROM auditoria WHERE entidad_id IN ('$lote', '$lote_b') AND accion = 'crear_lote'")" = '2'
+test "$(consultar_db "SELECT count(*) FROM auditoria WHERE entidad_id = '$lote' AND accion = 'crear_lote'")" = '1'
 echo "Auditoría registrada en PostgreSQL"
 
 docker compose restart backend > /dev/null

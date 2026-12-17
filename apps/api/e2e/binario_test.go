@@ -271,7 +271,9 @@ func levantarBinario(t *testing.T, dbURL, jwksURL string) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_ = cmd.Process.Signal(syscall.SIGINT)
+		if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
+			_ = cmd.Process.Kill()
+		}
 		_ = cmd.Wait()
 		if t.Failed() {
 			t.Logf("logs de la API:\n%s", logs.String())
@@ -387,18 +389,24 @@ func (r *reporteE2E) linea(formato string, args ...any) {
 
 func (r *reporteE2E) comparar(t *testing.T) {
 	t.Helper()
+	r.compararArchivo(t, goldenEscenario)
+}
+
+func (r *reporteE2E) compararArchivo(t *testing.T, archivo string) {
+	t.Helper()
 	obtenido := "# Flujo de carga y consulta de lotes\n\n" + r.b.String()
 	if *actualizarGolden {
-		if err := os.WriteFile(goldenEscenario, []byte(obtenido), 0o644); err != nil {
+		if err := os.WriteFile(archivo, []byte(obtenido), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
-	esperado, err := os.ReadFile(goldenEscenario)
+	esperado, err := os.ReadFile(archivo)
 	if err != nil {
-		t.Fatalf("no existe %s; genéralo con -actualizar: %v", goldenEscenario, err)
+		t.Fatalf("no existe %s; genéralo con -actualizar: %v", archivo, err)
 	}
-	if string(esperado) != obtenido {
-		t.Errorf("el reporte no coincide con %s\n--- esperado\n%s\n--- obtenido\n%s", goldenEscenario, esperado, obtenido)
+	// El checkout de Windows puede conservar CRLF; el contenido del reporte debe coincidir.
+	if strings.ReplaceAll(string(esperado), "\r\n", "\n") != obtenido {
+		t.Errorf("el reporte no coincide con %s\n--- esperado\n%s\n--- obtenido\n%s", archivo, esperado, obtenido)
 	}
 }

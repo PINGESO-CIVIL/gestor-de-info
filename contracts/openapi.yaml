@@ -551,6 +551,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
           description: OK
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/health
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/health
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
         "503":
           content:
             application/json:
@@ -602,6 +628,84 @@ paths:
               schema:
                 $ref: "#/components/schemas/ListaLotes"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/lotes
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unauthorized
+                title: Unauthorized
+                status: 401
+                detail: Se requiere autenticación
+                instance: /api/v1/lotes
+                code: unauthorized
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: No tienes permisos para realizar esta acción
+                instance: /api/v1/lotes
+                code: forbidden
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/lotes
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/lotes
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/service_unavailable
+                title: Service Unavailable
+                status: 503
+                detail: El servicio no está disponible temporalmente
+                instance: /api/v1/lotes
+                code: service_unavailable
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
         default:
           content:
             application/problem+json:
@@ -618,6 +722,7 @@ paths:
         - Lotes
       x-required-permission: lotes:leer
     post:
+      description: Crea un lote solo si queda al menos un registro válido. Los resultados mixtos responden 201 e incluyen los rechazos. Si todos los registros son rechazados, incluso por folios ya registrados, responde 422 con code no_valid_records y los motivos en details.rechazos, sin crear lote ni auditoría. Los reintentos de un lote válido responden 200; la clave de una solicitud rechazada sin persistencia puede reutilizarse tras corregirla.
       operationId: create-lote
       parameters:
         - description: Clave de idempotencia para evitar duplicados en reintentos. Solo caracteres ASCII visibles, sin espacios
@@ -647,6 +752,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/LoteDetalle"
           description: Reintento idempotente exitoso del lote
+          headers:
+            Location:
+              schema:
+                description: URI del lote creado
+                type: string
         "201":
           content:
             application/json:
@@ -658,6 +768,145 @@ paths:
               schema:
                 description: URI del lote creado
                 type: string
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/lotes
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unauthorized
+                title: Unauthorized
+                status: 401
+                detail: Se requiere autenticación
+                instance: /api/v1/lotes
+                code: unauthorized
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: No tienes permisos para realizar esta acción
+                instance: /api/v1/lotes
+                code: forbidden
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/lotes
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "409":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/conflict
+                title: Conflict
+                status: 409
+                detail: El recurso entra en conflicto con uno existente
+                instance: /api/v1/lotes
+                code: conflict
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/payload_too_large
+                title: Request Entity Too Large
+                status: 413
+                detail: El cuerpo de la solicitud supera el tamaño permitido
+                instance: /api/v1/lotes
+                code: payload_too_large
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unsupported_media_type
+                title: Unsupported Media Type
+                status: 415
+                detail: El Content-Type debe ser application/json o text/csv
+                instance: /api/v1/lotes
+                code: unsupported_media_type
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/no_valid_records
+                title: Unprocessable Entity
+                status: 422
+                detail: El lote no contiene registros válidos y no se creó un lote nuevo
+                instance: /api/v1/lotes
+                code: no_valid_records
+                details:
+                  aceptados: 0
+                  rechazados: 1
+                  rechazos:
+                    - posicion: 1
+                      folio: ""
+                      motivos:
+                        - falta_folio
+                  recibidos: 1
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/lotes
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/service_unavailable
+                title: Service Unavailable
+                status: 503
+                detail: El servicio no está disponible temporalmente
+                instance: /api/v1/lotes
+                code: service_unavailable
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
         default:
           content:
             application/problem+json:
@@ -695,6 +944,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/LoteDetalle"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/lotes/{id}
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unauthorized
+                title: Unauthorized
+                status: 401
+                detail: Se requiere autenticación
+                instance: /api/v1/lotes/{id}
+                code: unauthorized
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: No tienes permisos para realizar esta acción
+                instance: /api/v1/lotes/{id}
+                code: forbidden
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/not_found
+                title: Not Found
+                status: 404
+                detail: El recurso solicitado no existe
+                instance: /api/v1/lotes/{id}
+                code: not_found
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/lotes/{id}
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/lotes/{id}
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/service_unavailable
+                title: Service Unavailable
+                status: 503
+                detail: El servicio no está disponible temporalmente
+                instance: /api/v1/lotes/{id}
+                code: service_unavailable
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
         default:
           content:
             application/problem+json:
@@ -732,6 +1072,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/ListaRechazos"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/lotes/{id}/rechazos
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unauthorized
+                title: Unauthorized
+                status: 401
+                detail: Se requiere autenticación
+                instance: /api/v1/lotes/{id}/rechazos
+                code: unauthorized
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: No tienes permisos para realizar esta acción
+                instance: /api/v1/lotes/{id}/rechazos
+                code: forbidden
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/not_found
+                title: Not Found
+                status: 404
+                detail: El recurso solicitado no existe
+                instance: /api/v1/lotes/{id}/rechazos
+                code: not_found
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/lotes/{id}/rechazos
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/lotes/{id}/rechazos
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/service_unavailable
+                title: Service Unavailable
+                status: 503
+                detail: El servicio no está disponible temporalmente
+                instance: /api/v1/lotes/{id}/rechazos
+                code: service_unavailable
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
         default:
           content:
             application/problem+json:
@@ -798,6 +1229,45 @@ paths:
               schema:
                 type: string
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/mocks/datos-sucios
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/mocks/datos-sucios
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/mocks/datos-sucios
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
         default:
           content:
             application/problem+json:
@@ -866,6 +1336,84 @@ paths:
               schema:
                 $ref: "#/components/schemas/ListaRegistros"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/registros
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unauthorized
+                title: Unauthorized
+                status: 401
+                detail: Se requiere autenticación
+                instance: /api/v1/registros
+                code: unauthorized
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: No tienes permisos para realizar esta acción
+                instance: /api/v1/registros
+                code: forbidden
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/registros
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/registros
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/service_unavailable
+                title: Service Unavailable
+                status: 503
+                detail: El servicio no está disponible temporalmente
+                instance: /api/v1/registros
+                code: service_unavailable
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
         default:
           content:
             application/problem+json:
@@ -903,6 +1451,97 @@ paths:
               schema:
                 $ref: "#/components/schemas/Registro"
           description: OK
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/invalid_data
+                title: Bad Request
+                status: 400
+                detail: La solicitud contiene datos inválidos
+                instance: /api/v1/registros/{id}
+                code: invalid_data
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/unauthorized
+                title: Unauthorized
+                status: 401
+                detail: Se requiere autenticación
+                instance: /api/v1/registros/{id}
+                code: unauthorized
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/forbidden
+                title: Forbidden
+                status: 403
+                detail: No tienes permisos para realizar esta acción
+                instance: /api/v1/registros/{id}
+                code: forbidden
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/not_found
+                title: Not Found
+                status: 404
+                detail: El recurso solicitado no existe
+                instance: /api/v1/registros/{id}
+                code: not_found
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /api/v1/registros/{id}
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /api/v1/registros/{id}
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/service_unavailable
+                title: Service Unavailable
+                status: 503
+                detail: El servicio no está disponible temporalmente
+                instance: /api/v1/registros/{id}
+                code: service_unavailable
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
         default:
           content:
             application/problem+json:
@@ -928,6 +1567,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/LivenessStatus"
           description: OK
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /healthz
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /healthz
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
         default:
           content:
             application/problem+json:
@@ -947,6 +1612,32 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
           description: OK
+        "405":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/method_not_allowed
+                title: Method Not Allowed
+                status: 405
+                detail: El método HTTP no está permitido en esta ruta
+                instance: /readyz
+                code: method_not_allowed
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Method Not Allowed
+        "500":
+          content:
+            application/problem+json:
+              example:
+                type: https://api.pingeso.cl/problems/internal_error
+                title: Internal Server Error
+                status: 500
+                detail: Ocurrió un error interno
+                instance: /readyz
+                code: internal_error
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
         "503":
           content:
             application/json:

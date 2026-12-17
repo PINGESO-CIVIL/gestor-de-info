@@ -13,11 +13,12 @@
     "test": "pnpm --filter @pingeso-civil/gestor-de-info-ui test",
     "test:coverage": "pnpm --filter @pingeso-civil/gestor-de-info-ui test:coverage",
     "test:api": "cd apps/api && go test ./...",
+    "test:web-server": "cd apps/web && go test server.go server_test.go",
     "test:e2e:api": "bash -euo pipefail -c 'cd apps/api && rm -rf .cache/covdata && mkdir -p .cache/covdata && go build -cover -o .cache/api-cover ./cmd/api && E2E_API_BIN=\"$PWD/.cache/api-cover\" GOCOVERDIR=\"$PWD/.cache/covdata\" go test -coverpkg=./... ./e2e/... ./internal/... -args -test.gocoverdir=\"$PWD/.cache/covdata\" && go tool covdata textfmt -i=.cache/covdata -o=coverage.out && cp coverage.out ../../coverage.out'",
     "lint": "oxlint --deny-warnings apps/web/src",
     "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\"",
     "format:check": "prettier --check \"apps/web/src/**/*.{ts,tsx,css}\"",
-    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build && cd apps/api && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./...",
+    "verify": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:web-server && cd apps/api && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./...",
     "codegen": "pnpm codegen:externos && cd apps/api && go run ./cmd/openapi > ../../contracts/openapi.yaml && cd ../web && pnpm openapi-typescript ../../contracts/openapi.yaml -o src/types/openapi.d.ts",
     "codegen:externos": "cd apps/api && go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2 -generate types,client -include-operation-ids obtenerJWKS -package identidad -o internal/client/identidad/client.gen.go ../../contracts/externos/identidad.yaml"
   },

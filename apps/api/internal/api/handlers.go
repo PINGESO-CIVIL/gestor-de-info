@@ -132,7 +132,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Tags:        []string{"Diagnóstico"},
 	}, func(ctx context.Context, _ *struct{}) (*HealthOutput, error) {
 		if deps.Health == nil {
-			return &HealthOutput{Status: http.StatusOK}, nil
+			return nil, ErrInternal
 		}
 		res := deps.Health.service.Check(ctx)
 		status := http.StatusOK
@@ -150,7 +150,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Tags:        []string{"Diagnóstico"},
 	}, func(ctx context.Context, _ *struct{}) (*HealthOutput, error) {
 		if deps.Health == nil {
-			return &HealthOutput{Status: http.StatusOK}, nil
+			return nil, ErrInternal
 		}
 		res := deps.Health.service.Check(ctx)
 		status := http.StatusOK
@@ -165,13 +165,14 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Method:        http.MethodPost,
 		Path:          "/api/v1/lotes",
 		Summary:       "Recibir, limpiar y validar un lote de registros (JSON o CSV)",
+		Description:   "Crea un lote solo si queda al menos un registro válido. Los resultados mixtos responden 201 e incluyen los rechazos. Si todos los registros son rechazados, incluso por folios ya registrados, responde 422 con code no_valid_records y los motivos en details.rechazos, sin crear lote ni auditoría. Los reintentos de un lote válido responden 200; la clave de una solicitud rechazada sin persistencia puede reutilizarse tras corregirla.",
 		Tags:          []string{"Lotes"},
 		DefaultStatus: http.StatusCreated,
 		Security:      protectedSecurity,
 		Extensions:    map[string]any{"x-required-permission": PermLotesOperar},
 	}, func(ctx context.Context, in *CreateBatchInput) (*CreateBatchOutput, error) {
 		if deps.Batches == nil {
-			return nil, huma.Error500InternalServerError("servicio no configurado")
+			return nil, ErrInternal
 		}
 		res, err := deps.Batches.service.Receive(ctx, service.BatchInput{
 			Origen:            in.Body.Origen,
@@ -180,7 +181,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 			Registros:         ConvertirRegistrosEntrada(in.Body.Registros),
 		})
 		if err != nil {
-			return nil, err
+			return nil, mapearErrorServicio(err)
 		}
 		status := http.StatusCreated
 		if res.Repetido {
@@ -203,11 +204,11 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Extensions:  map[string]any{"x-required-permission": PermLotesLeer},
 	}, func(ctx context.Context, in *ListBatchesInput) (*ListBatchesOutput, error) {
 		if deps.Batches == nil {
-			return &ListBatchesOutput{}, nil
+			return nil, ErrInternal
 		}
 		list, err := deps.Batches.service.List(ctx, store.Paginacion{Numero: in.Pagina, Tamano: in.TamanoPagina})
 		if err != nil {
-			return nil, err
+			return nil, mapearErrorServicio(err)
 		}
 		return &ListBatchesOutput{Body: list}, nil
 	})
@@ -222,11 +223,11 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Extensions:  map[string]any{"x-required-permission": PermLotesLeer},
 	}, func(ctx context.Context, in *GetByIDInput) (*GetBatchOutput, error) {
 		if deps.Batches == nil {
-			return &GetBatchOutput{}, nil
+			return nil, ErrInternal
 		}
 		detail, err := deps.Batches.service.Get(ctx, in.ID)
 		if err != nil {
-			return nil, err
+			return nil, mapearErrorServicio(err)
 		}
 		return &GetBatchOutput{Body: detail}, nil
 	})
@@ -241,11 +242,11 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Extensions:  map[string]any{"x-required-permission": PermLotesLeer},
 	}, func(ctx context.Context, in *GetByIDInput) (*ListRejectionsOutput, error) {
 		if deps.Batches == nil {
-			return &ListRejectionsOutput{}, nil
+			return nil, ErrInternal
 		}
 		rej, err := deps.Batches.service.ListRejections(ctx, in.ID)
 		if err != nil {
-			return nil, err
+			return nil, mapearErrorServicio(err)
 		}
 		return &ListRejectionsOutput{Body: store.ListaRechazos{Elementos: rej}}, nil
 	})
@@ -260,7 +261,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Extensions:  map[string]any{"x-required-permission": PermRegistrosLeer},
 	}, func(ctx context.Context, in *ListRecordsInput) (*ListRecordsOutput, error) {
 		if deps.Batches == nil {
-			return &ListRecordsOutput{}, nil
+			return nil, ErrInternal
 		}
 		list, err := deps.Batches.service.ListRecords(ctx, store.FiltroRegistros{
 			Folio:      in.Folio,
@@ -268,7 +269,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 			Paginacion: store.Paginacion{Numero: in.Pagina, Tamano: in.TamanoPagina},
 		})
 		if err != nil {
-			return nil, err
+			return nil, mapearErrorServicio(err)
 		}
 		return &ListRecordsOutput{Body: list}, nil
 	})
@@ -283,11 +284,11 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Extensions:  map[string]any{"x-required-permission": PermRegistrosLeer},
 	}, func(ctx context.Context, in *GetByIDInput) (*GetRecordOutput, error) {
 		if deps.Batches == nil {
-			return &GetRecordOutput{}, nil
+			return nil, ErrInternal
 		}
 		rec, err := deps.Batches.service.GetRecord(ctx, in.ID)
 		if err != nil {
-			return nil, err
+			return nil, mapearErrorServicio(err)
 		}
 		return &GetRecordOutput{Body: rec}, nil
 	})
@@ -328,6 +329,12 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 		return
 	}
 	if oapi.Paths != nil {
+		erroresDocumentados := map[int]*AppError{
+			400: ErrInvalidData, 401: ErrUnauthorized, 403: ErrForbidden,
+			404: ErrNotFound, 405: ErrMethodNotAllowed, 409: ErrConflict,
+			413: ErrPayloadTooLarge, 415: ErrUnsupportedMediaType,
+			422: ErrLoteRechazado, 500: ErrInternal, 503: ErrUnavailable,
+		}
 		esquemaError := oapi.Components.Schemas.Schema(reflect.TypeFor[ProblemDetails](), true, "ProblemDetails")
 		if lotesPath := oapi.Paths["/api/v1/lotes"]; lotesPath != nil && lotesPath.Post != nil {
 			op := lotesPath.Post
@@ -341,6 +348,7 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 					op.Responses["200"] = &huma.Response{
 						Description: "Reintento idempotente exitoso del lote",
 						Content:     r201.Content,
+						Headers:     r201.Headers,
 					}
 				}
 			}
@@ -356,6 +364,37 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 				op.Responses["default"] = &huma.Response{
 					Description: "Error de la API según RFC 9457",
 					Content:     map[string]*huma.MediaType{"application/problem+json": {Schema: esquemaError}},
+				}
+				estados := []int{http.StatusMethodNotAllowed, http.StatusInternalServerError}
+				if len(op.Parameters) > 0 || op.RequestBody != nil {
+					estados = append(estados, http.StatusBadRequest)
+				}
+				if len(op.Security) > 0 {
+					estados = append(estados, http.StatusUnauthorized, http.StatusForbidden, http.StatusServiceUnavailable)
+				}
+				if strings.Contains(op.Path, "{id}") {
+					estados = append(estados, http.StatusNotFound)
+				}
+				if op.OperationID == "create-lote" {
+					estados = append(estados, http.StatusConflict, http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity)
+				}
+				for _, estado := range estados {
+					errorPublicado := erroresDocumentados[estado]
+					ejemplo := ProblemDetails{
+						Type:  problemTypeBaseURI + errorPublicado.Code,
+						Title: http.StatusText(estado), Status: estado,
+						Detail: errorPublicado.Message, Code: errorPublicado.Code, Instance: op.Path,
+					}
+					if estado == http.StatusUnprocessableEntity {
+						ejemplo.Details = map[string]any{
+							"recibidos": 1, "aceptados": 0, "rechazados": 1,
+							"rechazos": []store.Rechazo{{Posicion: 1, Folio: "", Motivos: []string{service.ReasonMissingFolio}}},
+						}
+					}
+					op.Responses[strconv.Itoa(estado)] = &huma.Response{
+						Description: http.StatusText(estado),
+						Content:     map[string]*huma.MediaType{"application/problem+json": {Schema: esquemaError, Example: ejemplo}},
+					}
 				}
 				if len(op.Security) > 0 {
 					op.Security = append(op.Security, map[string][]string{})
@@ -419,7 +458,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 		// Endpoint de prueba para panic en tests
 		if path == "/panic" {
 			if r.Method != http.MethodGet {
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet)
 				return
 			}
 			panic("falla inesperada")
@@ -428,17 +467,17 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 		// Liveness check (vivo, sin PostgreSQL)
 		if path == "/healthz" {
 			if r.Method != http.MethodGet {
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet)
 				return
 			}
-			writeJSON(w, http.StatusOK, LivenessStatus{Status: "ok"})
+			writeJSON(w, r, http.StatusOK, LivenessStatus{Status: "ok"})
 			return
 		}
 
 		// Readiness & Health checks (con PostgreSQL)
 		if path == "/readyz" || path == "/health" || path == "/api/health" {
 			if r.Method != http.MethodGet {
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet)
 				return
 			}
 			deps.Health.handleHealth(w, r)
@@ -457,7 +496,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 					deps.Batches.handleListBatches(w, r)
 				}
 			default:
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet, http.MethodPost)
 			}
 			return
 		}
@@ -468,7 +507,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 			parts := strings.Split(rest, "/")
 			if len(parts) == 1 && parts[0] != "" {
 				if r.Method != http.MethodGet {
-					RespondError(w, r, ErrMethodNotAllowed)
+					responderMetodoNoPermitido(w, r, http.MethodGet)
 					return
 				}
 				if r, ok := authorize(w, r, PermLotesLeer); ok {
@@ -478,7 +517,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 			}
 			if len(parts) == 2 && parts[0] != "" && parts[1] == "rechazos" {
 				if r.Method != http.MethodGet {
-					RespondError(w, r, ErrMethodNotAllowed)
+					responderMetodoNoPermitido(w, r, http.MethodGet)
 					return
 				}
 				if r, ok := authorize(w, r, PermLotesLeer); ok {
@@ -493,7 +532,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 		// Registros: /api/v1/registros
 		if path == "/api/v1/registros" {
 			if r.Method != http.MethodGet {
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet)
 				return
 			}
 			if r, ok := authorize(w, r, PermRegistrosLeer); ok {
@@ -510,7 +549,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 				return
 			}
 			if r.Method != http.MethodGet {
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet)
 				return
 			}
 			if r, ok := authorize(w, r, PermRegistrosLeer); ok {
@@ -522,7 +561,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 		// Mocks: /api/v1/mocks/datos-sucios (solo cuando PublishDocs == true)
 		if opts.PublishDocs && path == "/api/v1/mocks/datos-sucios" {
 			if r.Method != http.MethodGet {
-				RespondError(w, r, ErrMethodNotAllowed)
+				responderMetodoNoPermitido(w, r, http.MethodGet)
 				return
 			}
 			handleDirtyData(w, r)
@@ -540,10 +579,16 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 	return handler
 }
 
-func writeJSON(w http.ResponseWriter, status int, payload any) {
+func writeJSON(w http.ResponseWriter, r *http.Request, status int, payload any) {
+	cuerpo, err := json.Marshal(payload)
+	if err != nil {
+		w.Header().Del("Location")
+		RespondError(w, r, ErrInternal)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(payload)
+	_, _ = w.Write(append(cuerpo, '\n'))
 }
 
 func (h *HealthHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -552,7 +597,7 @@ func (h *HealthHandler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if result.Status != service.HealthStatusHealthy {
 		status = http.StatusServiceUnavailable
 	}
-	writeJSON(w, status, result)
+	writeJSON(w, r, status, result)
 }
 
 func (h *BatchHandler) handleCreateBatch(w http.ResponseWriter, r *http.Request) {
@@ -578,7 +623,7 @@ func (h *BatchHandler) handleCreateBatch(w http.ResponseWriter, r *http.Request)
 		status = http.StatusOK
 	}
 	w.Header().Set("Location", "/api/v1/lotes/"+res.Detalle.ID)
-	writeJSON(w, status, res.Detalle)
+	writeJSON(w, r, status, res.Detalle)
 }
 
 func (h *BatchHandler) handleListBatches(w http.ResponseWriter, r *http.Request) {
@@ -592,7 +637,7 @@ func (h *BatchHandler) handleListBatches(w http.ResponseWriter, r *http.Request)
 		respondServiceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, list)
+	writeJSON(w, r, http.StatusOK, list)
 }
 
 func (h *BatchHandler) handleGetBatch(w http.ResponseWriter, r *http.Request, id string) {
@@ -605,7 +650,7 @@ func (h *BatchHandler) handleGetBatch(w http.ResponseWriter, r *http.Request, id
 		respondServiceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, detail)
+	writeJSON(w, r, http.StatusOK, detail)
 }
 
 func (h *BatchHandler) handleListRejections(w http.ResponseWriter, r *http.Request, id string) {
@@ -618,7 +663,7 @@ func (h *BatchHandler) handleListRejections(w http.ResponseWriter, r *http.Reque
 		respondServiceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, store.ListaRechazos{Elementos: rejections})
+	writeJSON(w, r, http.StatusOK, store.ListaRechazos{Elementos: rejections})
 }
 
 func (h *BatchHandler) handleListRecords(w http.ResponseWriter, r *http.Request) {
@@ -647,7 +692,7 @@ func (h *BatchHandler) handleListRecords(w http.ResponseWriter, r *http.Request)
 		respondServiceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, list)
+	writeJSON(w, r, http.StatusOK, list)
 }
 
 func (h *BatchHandler) handleGetRecord(w http.ResponseWriter, r *http.Request, id string) {
@@ -660,7 +705,7 @@ func (h *BatchHandler) handleGetRecord(w http.ResponseWriter, r *http.Request, i
 		respondServiceError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, record)
+	writeJSON(w, r, http.StatusOK, record)
 }
 
 func handleDirtyData(w http.ResponseWriter, r *http.Request) {
@@ -702,7 +747,7 @@ func handleDirtyData(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(data)
 		return
 	}
-	writeJSON(w, http.StatusOK, store.SolicitudLote{
+	writeJSON(w, r, http.StatusOK, store.SolicitudLote{
 		Origen:            "Extractor OCR",
 		ReferenciaExterna: "mock-" + strconv.FormatUint(seed, 10),
 		Registros:         records,
@@ -734,6 +779,10 @@ func readBatch(r *http.Request) (service.BatchInput, error) {
 }
 
 func bodyError(err error, message string) error {
+	var appErr *AppError
+	if errors.As(err, &appErr) {
+		return appErr
+	}
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		return ErrPayloadTooLarge
@@ -748,7 +797,7 @@ func parseCSV(body io.Reader) ([]store.RegistroEntrada, error) {
 
 	header, err := reader.Read()
 	if err != nil {
-		return nil, fmt.Errorf("el CSV debe tener un encabezado con folio, nombre y correo")
+		return nil, bodyError(err, "el CSV debe tener un encabezado con folio, nombre y correo")
 	}
 	column := map[string]int{"folio": -1, "nombre": -1, "correo": -1}
 	for i, name := range header {
@@ -852,14 +901,28 @@ func intQuery(r *http.Request, name string, def, lo, hi int) (int, bool) {
 }
 
 func respondServiceError(w http.ResponseWriter, r *http.Request, err error) {
+	RespondError(w, r, mapearErrorServicio(err))
+}
+
+func mapearErrorServicio(err error) *AppError {
+	var rechazado *service.ErrLoteSinRegistrosValidos
 	switch {
+	case errors.As(err, &rechazado):
+		return ErrLoteRechazado.WithDetails(map[string]any{
+			"recibidos": rechazado.Recibidos, "aceptados": 0,
+			"rechazados": len(rechazado.Rechazos), "rechazos": rechazado.Rechazos,
+		})
 	case errors.Is(err, store.ErrNoEncontrado):
-		RespondError(w, r, ErrNotFound)
+		return ErrNotFound
 	case errors.Is(err, store.ErrClaveIdempotenciaConflicto):
-		RespondError(w, r, ErrConflict.WithDetails(map[string]string{
+		return ErrConflict.WithDetails(map[string]string{
 			"Idempotency-Key": "ya se usó con un contenido distinto",
-		}))
+		})
+	case errors.Is(err, store.ErrClaveIdempotenciaEnUso):
+		return ErrConflict.WithDetails(map[string]string{"Idempotency-Key": "no se pudo recuperar el resultado de la operación anterior; reintenta la solicitud"})
+	case errors.Is(err, store.ErrDemasiadosConflictos):
+		return ErrConflict.WithDetails(map[string]string{"registros": "demasiados conflictos concurrentes; reintenta el lote"})
 	default:
-		RespondError(w, r, err)
+		return normalizarError(err)
 	}
 }

@@ -270,7 +270,7 @@ func TestMatrizDeAccesoPorRol(t *testing.T) {
 			t.Run(caso.nombre+"/"+rol, func(t *testing.T) {
 				var body io.Reader
 				if caso.cuerpo != "" {
-					body = bytes.NewBufferString(caso.cuerpo)
+					body = bytes.NewBufferString(strings.ReplaceAll(caso.cuerpo, "DOC-NEW-1", "DOC-NEW-"+rol))
 				}
 				req := httptest.NewRequest(caso.metodo, caso.ruta, body)
 				if caso.cuerpo != "" {

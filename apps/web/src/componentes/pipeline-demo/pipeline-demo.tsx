@@ -10,8 +10,15 @@ export interface PipelineDemoProps {
 
 // Microcomponente autocontenido: vista pura sin lógica de negocio ni dependencia de otros microcomponentes
 export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProps) {
-  const { input, result, error, handleInputChange, loadExample, runBatch } =
-    usePipelineDemo(apiBaseUrl)
+  const {
+    input,
+    result,
+    error,
+    syncedBatchId,
+    handleInputChange,
+    loadExample,
+    runBatch,
+  } = usePipelineDemo(apiBaseUrl)
   const canOperate =
     !permisos ||
     permisos.length === 0 ||
@@ -74,8 +81,14 @@ export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProp
 
       {result ? (
         <p className="batch-summary" role="status">
-          {result.total} recibidos · {result.accepted.length} listos para importar ·{' '}
-          {result.rejected.length} rechazados
+          Vista previa: {result.total} recibidos · {result.accepted.length} listos para
+          importar · {result.rejected.length} rechazados
+        </p>
+      ) : null}
+
+      {syncedBatchId ? (
+        <p className="batch-summary" role="status">
+          Lote guardado en la API: {syncedBatchId}
         </p>
       ) : null}
 
