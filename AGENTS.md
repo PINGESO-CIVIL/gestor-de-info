@@ -45,7 +45,7 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 
 | Componente                                                     | Versión | Dónde se fija                                                      | Uso                                                 |
 | -------------------------------------------------------------- | ------- | ------------------------------------------------------------------ | --------------------------------------------------- |
-| Go (toolchain)                                                 | 1.26.11 | `go.mod`: `go 1.26.0` + `toolchain go1.26.11` y la imagen de build | Todos                                               |
+| Go (toolchain)                                                 | 1.26.12 | `go.mod`: `go 1.26.0` + `toolchain go1.26.12` y la imagen de build | Todos                                               |
 | `github.com/danielgtaylor/huma/v2`                             | v2.34.1 | `go.mod`                                                           | HTTP + OpenAPI 3.1                                  |
 | `github.com/jackc/pgx/v5`                                      | v5.10.0 | `go.mod`                                                           | Driver PostgreSQL                                   |
 | `github.com/sqlc-dev/sqlc`                                     | v1.29.0 | `Makefile` (`go run ...@v1.29.0`)                                  | Generación de queries                               |
@@ -56,6 +56,7 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | `golang.org/x/crypto`                                          | v0.55.0 | `go.mod`                                                           | Hash de contraseñas, solo servicio de identidad     |
 | `github.com/oapi-codegen/oapi-codegen/v2`                      | v2.8.2  | `Makefile` (`go run ...@v2.8.2`)                                   | Cliente Go de servicios externos                    |
 | `github.com/testcontainers/testcontainers-go/modules/postgres` | v0.43.0 | `go.mod`                                                           | PostgreSQL real en pruebas                          |
+| `github.com/klauspost/compress`                                | v1.20.2 | `go.mod`                                                           | Dependencia transitiva de Testcontainers            |
 | `github.com/wneessen/go-mail`                                  | v0.8.1  | `go.mod`                                                           | SMTP, solo si el servicio envía correo              |
 
 ### Frontend
@@ -66,11 +67,11 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 | pnpm                                        | 10.13.1       | `packageManager` de `package.json`                          |
 | react / react-dom                           | 19.2.8        | catalog de `pnpm-workspace.yaml`                            |
 | typescript                                  | 6.0.3         | catalog                                                     |
-| vite                                        | 8.1.6         | catalog                                                     |
+| vite                                        | 8.1.7         | catalog                                                     |
 | @vitejs/plugin-react                        | 6.0.4         | `apps/web/package.json`                                     |
 | tailwindcss / @tailwindcss/vite             | 4.3.3         | `apps/web/package.json`                                     |
 | @base-ui/react (shadcn, estilo `base-nova`) | 1.6.0         | `apps/web/package.json`, `components.json`                  |
-| react-router                                | 8.3.0         | `apps/web/package.json`                                     |
+| react-router                                | 8.5.1         | `apps/web/package.json`                                     |
 | @tanstack/react-query                       | 5.101.4       | `apps/web/package.json`                                     |
 | react-hook-form                             | 7.83.0        | `apps/web/package.json`                                     |
 | openapi-fetch                               | 0.15.2        | `apps/web/package.json`                                     |
@@ -86,10 +87,10 @@ Las versiones de abajo son exactas, sin rangos. Subir una versión es un PR prop
 
 | Imagen                            | Tag                       | Digest                                                                    |
 | --------------------------------- | ------------------------- | ------------------------------------------------------------------------- |
-| golang (build)                    | `1.26.11-alpine3.23`      | `sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a` |
+| golang (build)                    | `1.26.12-alpine3.24`      | `sha256:331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef` |
 | node (build web)                  | `22.22.0-alpine3.23`      | `sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34` |
 | distroless (runtime api y web)    | `static-debian13:nonroot` | `sha256:f7f8f729987ad0fdf6b05eeeae94b26e6a0f613bdf46feea7fc40f7bd72953e6` |
-| alpine (runtime migrate)          | `3.23.7`                  | `sha256:ff7f0c727dd796aa36787bfcd9a64bf35a6ce72a73451b3359fde849b6703d63` |
+| alpine (runtime migrate)          | `3.23.8`                  | `sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2` |
 | postgres                          | `17.11`                   | `sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f` |
 | axllent/mailpit (solo perfil dev) | `v1.31.3`                 | `sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d` |
 
@@ -151,7 +152,7 @@ Cada servicio publica dos imágenes, `api` y `migrate`, y su paquete de microcom
 
 | Regla                            | Cómo se cumple                                                                                  |
 | -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Base fijada por versión y digest | `golang:1.26.11-alpine3.23@sha256:…`, nunca `latest`                                            |
+| Base fijada por versión y digest | `golang:1.26.12-alpine3.24@sha256:…`, nunca `latest`                                            |
 | Runtime mínimo                   | `gcr.io/distroless/static-debian13:nonroot` para api y web                                      |
 | Usuario no root                  | `USER nonroot:nonroot`, archivos con `--chown`                                                  |
 | Binario reproducible             | `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, `-ldflags="-s -w -X main.version=$VERSION"`    |
@@ -165,7 +166,7 @@ Cada servicio publica dos imágenes, `api` y `migrate`, y su paquete de microcom
 
 ```dockerfile
 # syntax=docker/dockerfile:1.7
-FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine3.23@sha256:23f198931d4bd83b4f5a613bd75656257ae8bf832dcbc2db80e1050b5219ca2a AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24@sha256:331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef AS build
 WORKDIR /src
 COPY apps/api/go.mod apps/api/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -188,7 +189,9 @@ ENTRYPOINT ["/app/servicio"]
 
 ### Migraciones (`apps/api/Dockerfile.migrate`)
 
-Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.7` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
+Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.8` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
+
+El build de migraciones aplica los parches del repositorio Alpine 3.23 con versiones exactas: `busybox`, `busybox-binsh` y `ssl_client` `1.37.0-r33`; `libcrypto3` y `libssl3` `3.5.10-r0`. El tag base `3.23.8` todavía contiene las versiones vulnerables anteriores.
 
 ### Web (`apps/web/Dockerfile`)
 
