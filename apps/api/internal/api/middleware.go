@@ -70,6 +70,7 @@ var (
 	ErrConflict             = &AppError{Status: http.StatusConflict, Code: "conflict", Message: "El recurso entra en conflicto con uno existente"}
 	ErrPayloadTooLarge      = &AppError{Status: http.StatusRequestEntityTooLarge, Code: "payload_too_large", Message: "El cuerpo de la solicitud supera el tamaño permitido"}
 	ErrUnsupportedMediaType = &AppError{Status: http.StatusUnsupportedMediaType, Code: "unsupported_media_type", Message: "El Content-Type debe ser application/json o text/csv"}
+	ErrLoteRechazado        = &AppError{Status: http.StatusUnprocessableEntity, Code: "no_valid_records", Message: "El lote no contiene registros válidos y no se creó un lote nuevo"}
 	ErrInternal             = &AppError{Status: http.StatusInternalServerError, Code: "internal_error", Message: "Ocurrió un error interno"}
 	ErrUnavailable          = &AppError{Status: http.StatusServiceUnavailable, Code: "service_unavailable", Message: "El servicio no está disponible temporalmente"}
 )

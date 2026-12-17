@@ -102,7 +102,27 @@ export async function submitBatchToApi(
   })
 
   if (!res.ok) {
-    throw new Error(`Error HTTP ${res.status} al enviar el lote`)
+    const problema: unknown = await res.json().catch(() => null)
+    const detalle =
+      problema &&
+      typeof problema === 'object' &&
+      'detail' in problema &&
+      typeof problema.detail === 'string'
+        ? problema.detail
+        : 'No se pudo enviar el lote'
+    throw new Error(`${detalle} (HTTP ${res.status})`)
   }
-  return (await res.json()) as LoteDetalle
+  const lote = (await res.json()) as LoteDetalle
+  if (
+    !lote ||
+    typeof lote.id !== 'string' ||
+    !lote.id ||
+    !Number.isInteger(lote.aceptados) ||
+    lote.aceptados < 1
+  ) {
+    throw new Error(
+      'La API devolvió una respuesta de éxito inválida: el lote no tiene registros aceptados.'
+    )
+  }
+  return lote
 }

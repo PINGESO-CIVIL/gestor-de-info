@@ -228,7 +228,7 @@ func TestEndpoints(t *testing.T) {
 	if creadoCSV.json["aceptados"] != float64(1) || creadoCSV.json["origen"] != "extractor-ocr" {
 		t.Errorf("lote CSV inesperado: %s", creadoCSV.cuerpo)
 	}
-	c.esperar(c.pedir("POST", "/api/v1/lotes", "text/csv", DirtyBatchCSV, nil), http.StatusCreated, "CSV de mocks")
+	c.esperar(c.pedir("POST", "/api/v1/lotes", "text/csv", DirtyBatchCSV, nil), http.StatusUnprocessableEntity, "CSV con todos sus folios válidos ya registrados")
 	c.esperar(c.pedir("GET", "/api/v1/lotes?pagina=1&tamano_pagina=2", "", nil, nil), http.StatusOK, "listar lotes")
 	c.esperar(c.pedir("GET", "/api/v1/lotes/"+idLote, "", nil, nil), http.StatusOK, "obtener lote")
 	c.esperar(c.pedir("GET", "/api/v1/lotes/"+idLote+"/rechazos", "", nil, nil), http.StatusOK, "rechazos del lote")

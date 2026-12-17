@@ -54,6 +54,10 @@ export function usePipelineDemo(apiBaseUrl = '') {
       nombre: item.nombre,
       correo: item.correo,
     }))
+    if (entries.length === 0) {
+      setError('El lote no contiene registros válidos. No se envió ningún registro.')
+      return
+    }
     if (entries.length > 0) {
       void submitBatchToApi(apiBaseUrl, {
         origen: 'Extractor OCR',
@@ -63,8 +67,9 @@ export function usePipelineDemo(apiBaseUrl = '') {
         .then((detail) => {
           setSyncedBatchId(detail.id)
         })
-        .catch(() => {
+        .catch((fallo: unknown) => {
           setSyncedBatchId(null)
+          setError(fallo instanceof Error ? fallo.message : 'No se pudo enviar el lote.')
         })
     }
   }

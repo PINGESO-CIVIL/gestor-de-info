@@ -98,6 +98,67 @@ it('procesa el lote OCR simulado aunque la API esté inaccesible', async () => {
     'Folio duplicado',
   ])
   expect(fetchMock).toHaveBeenCalledTimes(2)
+  await vi.waitFor(() =>
+    expect(demo.querySelector('[role="alert"]')?.textContent).toContain(
+      'Conexión rechazada'
+    )
+  )
+})
+
+it('muestra el rechazo HTTP del envío y conserva la vista previa local', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation((url: string) =>
+      Promise.resolve(
+        url.endsWith('/api/health')
+          ? healthResponse(true)
+          : Response.json(
+              {
+                status: 422,
+                code: 'no_valid_records',
+                detail: 'El lote no contiene registros válidos',
+              },
+              { status: 422, headers: { 'Content-Type': 'application/problem+json' } }
+            )
+      )
+    )
+  )
+  const panel = renderPanel()
+  const demo = panel.querySelector('#prueba-pipeline') as HTMLElement
+  act(() => (demo.querySelector('[type="submit"]') as HTMLButtonElement).click())
+  await vi.waitFor(() => {
+    expect(demo.querySelector('[role="alert"]')?.textContent).toContain('HTTP 422')
+    expect(demo.querySelector('[role="alert"]')?.textContent).toContain(
+      'no contiene registros válidos'
+    )
+  })
+  expect(demo.querySelector('[role="status"]')?.textContent).toContain(
+    'listos para importar'
+  )
+})
+
+it('informa que un lote sin registros válidos no se envía', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(healthResponse(true))
+  vi.stubGlobal('fetch', fetchMock)
+  const panel = renderPanel()
+  await vi.waitFor(() => expect(panel.querySelector('.status-healthy')).not.toBeNull())
+  const demo = panel.querySelector('#prueba-pipeline') as HTMLElement
+  const input = demo.querySelector('textarea') as HTMLTextAreaElement
+  act(() => {
+    Object.getOwnPropertyDescriptor(
+      window.HTMLTextAreaElement.prototype,
+      'value'
+    )?.set?.call(
+      input,
+      JSON.stringify([{ folio: '', nombre: 'Ana', correo: 'ana@example.com' }])
+    )
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  act(() => (demo.querySelector('[type="submit"]') as HTMLButtonElement).click())
+  expect(demo.querySelector('[role="alert"]')?.textContent).toContain(
+    'No se envió ningún registro'
+  )
+  expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 
 it('permite corregir un JSON inválido o restaurar el lote de ejemplo', async () => {

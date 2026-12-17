@@ -170,3 +170,61 @@ func TestQueriesAndPagination(t *testing.T) {
 		t.Error("un lote sin rechazos debe devolver [] y no null")
 	}
 }
+
+func TestLoteSinRegistrosValidosNoSeGuarda(t *testing.T) {
+	ctx := context.Background()
+	st := store.NewMemoryBatchStore()
+	svc := NewBatchService(st)
+	entrada := BatchInput{ClaveIdempotencia: "corregible", Registros: []store.RegistroEntrada{{Nombre: "Ana", Correo: "ana@example.com"}}}
+	for range 2 {
+		_, err := svc.Receive(ctx, entrada)
+		if err == nil {
+			t.Fatal("un lote totalmente rechazado no debe anunciar éxito")
+		}
+		lotes, _ := svc.List(ctx, store.Paginacion{})
+		if lotes.Total != 0 || len(st.EventosAuditoria()) != 0 {
+			t.Fatal("se guardó un lote rechazado o su auditoría de creación")
+		}
+	}
+	entrada.Registros[0].Folio = "CORREGIDO"
+	if res, err := svc.Receive(ctx, entrada); err != nil || res.Repetido || res.Detalle.Aceptados != 1 {
+		t.Fatalf("la clave de un lote rechazado debe poder reutilizarse: %+v %v", res, err)
+	}
+	if _, err := svc.Receive(ctx, BatchInput{Registros: entrada.Registros}); err == nil {
+		t.Fatal("un lote que queda vacío por folios ya registrados no debe anunciar éxito")
+	}
+	lotes, _ := svc.List(ctx, store.Paginacion{})
+	if lotes.Total != 1 || len(st.EventosAuditoria()) != 1 {
+		t.Fatal("el rechazo por folios existentes dejó un lote o auditoría adicional")
+	}
+}
+
+type almacenConColisionSinResultado struct{ *store.MemoryBatchStore }
+
+func (s almacenConColisionSinResultado) Create(context.Context, store.NuevoLote) error {
+	return store.ErrClaveIdempotenciaEnUso
+}
+
+func TestColisionSinResultadoNoAnunciaCreacion(t *testing.T) {
+	svc := NewBatchService(almacenConColisionSinResultado{store.NewMemoryBatchStore()})
+	res, err := svc.Receive(context.Background(), BatchInput{ClaveIdempotencia: "colision", Registros: []store.RegistroEntrada{{Folio: "X", Nombre: "Ana", Correo: "ana@example.com"}}})
+	if err == nil || res.Detalle.ID != "" {
+		t.Fatalf("una colisión sin resultado no debe devolver éxito: %+v %v", res, err)
+	}
+}
+
+func TestReintentoDeLoteHistoricoRechazadoNoAnunciaExito(t *testing.T) {
+	st := store.NewMemoryBatchStore()
+	svc := NewBatchService(st)
+	entrada := BatchInput{ClaveIdempotencia: "historico", Registros: []store.RegistroEntrada{{Nombre: "Ana", Correo: "ana@example.com"}}}
+	huella, _ := contentHash(entrada)
+	if err := st.Create(context.Background(), store.NuevoLote{
+		Lote:     store.Lote{ID: NewUUID(), Recibidos: 1, Rechazados: 1, ClaveIdempotencia: entrada.ClaveIdempotencia, HuellaContenido: huella},
+		Rechazos: []store.Rechazo{{Posicion: 1, Motivos: []string{ReasonMissingFolio}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Receive(context.Background(), entrada); err == nil {
+		t.Fatal("el reintento de un lote histórico sin aceptados no debe anunciar éxito")
+	}
+}

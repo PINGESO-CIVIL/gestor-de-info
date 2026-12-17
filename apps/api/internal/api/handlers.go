@@ -165,6 +165,7 @@ func NewHumaAPI(mux *http.ServeMux, opts Options, deps Dependencies) huma.API {
 		Method:        http.MethodPost,
 		Path:          "/api/v1/lotes",
 		Summary:       "Recibir, limpiar y validar un lote de registros (JSON o CSV)",
+		Description:   "Crea un lote solo si queda al menos un registro válido. Los resultados mixtos responden 201 e incluyen los rechazos. Si todos los registros son rechazados, incluso por folios ya registrados, responde 422 con code no_valid_records y los motivos en details.rechazos, sin crear lote ni auditoría. Los reintentos de un lote válido responden 200; la clave de una solicitud rechazada sin persistencia puede reutilizarse tras corregirla.",
 		Tags:          []string{"Lotes"},
 		DefaultStatus: http.StatusCreated,
 		Security:      protectedSecurity,
@@ -328,6 +329,12 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 		return
 	}
 	if oapi.Paths != nil {
+		erroresDocumentados := map[int]*AppError{
+			400: ErrInvalidData, 401: ErrUnauthorized, 403: ErrForbidden,
+			404: ErrNotFound, 405: ErrMethodNotAllowed, 409: ErrConflict,
+			413: ErrPayloadTooLarge, 415: ErrUnsupportedMediaType,
+			422: ErrLoteRechazado, 500: ErrInternal, 503: ErrUnavailable,
+		}
 		esquemaError := oapi.Components.Schemas.Schema(reflect.TypeFor[ProblemDetails](), true, "ProblemDetails")
 		if lotesPath := oapi.Paths["/api/v1/lotes"]; lotesPath != nil && lotesPath.Post != nil {
 			op := lotesPath.Post
@@ -369,12 +376,24 @@ func normalizeOpenAPISpec(oapi *huma.OpenAPI) {
 					estados = append(estados, http.StatusNotFound)
 				}
 				if op.OperationID == "create-lote" {
-					estados = append(estados, http.StatusConflict, http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType)
+					estados = append(estados, http.StatusConflict, http.StatusRequestEntityTooLarge, http.StatusUnsupportedMediaType, http.StatusUnprocessableEntity)
 				}
 				for _, estado := range estados {
+					errorPublicado := erroresDocumentados[estado]
+					ejemplo := ProblemDetails{
+						Type:  problemTypeBaseURI + errorPublicado.Code,
+						Title: http.StatusText(estado), Status: estado,
+						Detail: errorPublicado.Message, Code: errorPublicado.Code, Instance: op.Path,
+					}
+					if estado == http.StatusUnprocessableEntity {
+						ejemplo.Details = map[string]any{
+							"recibidos": 1, "aceptados": 0, "rechazados": 1,
+							"rechazos": []store.Rechazo{{Posicion: 1, Folio: "", Motivos: []string{service.ReasonMissingFolio}}},
+						}
+					}
 					op.Responses[strconv.Itoa(estado)] = &huma.Response{
 						Description: http.StatusText(estado),
-						Content:     map[string]*huma.MediaType{"application/problem+json": {Schema: esquemaError}},
+						Content:     map[string]*huma.MediaType{"application/problem+json": {Schema: esquemaError, Example: ejemplo}},
 					}
 				}
 				if len(op.Security) > 0 {
@@ -886,13 +905,21 @@ func respondServiceError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func mapearErrorServicio(err error) *AppError {
+	var rechazado *service.ErrLoteSinRegistrosValidos
 	switch {
+	case errors.As(err, &rechazado):
+		return ErrLoteRechazado.WithDetails(map[string]any{
+			"recibidos": rechazado.Recibidos, "aceptados": 0,
+			"rechazados": len(rechazado.Rechazos), "rechazos": rechazado.Rechazos,
+		})
 	case errors.Is(err, store.ErrNoEncontrado):
 		return ErrNotFound
 	case errors.Is(err, store.ErrClaveIdempotenciaConflicto):
 		return ErrConflict.WithDetails(map[string]string{
 			"Idempotency-Key": "ya se usó con un contenido distinto",
 		})
+	case errors.Is(err, store.ErrClaveIdempotenciaEnUso):
+		return ErrConflict.WithDetails(map[string]string{"Idempotency-Key": "no se pudo recuperar el resultado de la operación anterior; reintenta la solicitud"})
 	case errors.Is(err, store.ErrDemasiadosConflictos):
 		return ErrConflict.WithDetails(map[string]string{"registros": "demasiados conflictos concurrentes; reintenta el lote"})
 	default:

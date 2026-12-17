@@ -51,6 +51,16 @@ type BatchResult struct {
 	Repetido bool
 }
 
+// ErrLoteSinRegistrosValidos conserva los motivos sin crear un lote ni su auditoría.
+type ErrLoteSinRegistrosValidos struct {
+	Recibidos int
+	Rechazos  []store.Rechazo
+}
+
+func (e *ErrLoteSinRegistrosValidos) Error() string {
+	return "el lote no contiene registros válidos"
+}
+
 type BatchService struct {
 	store store.BatchStore
 	now   func() time.Time
@@ -74,6 +84,9 @@ func (s *BatchService) Receive(ctx context.Context, in BatchInput) (BatchResult,
 	}
 
 	valid, rejected := classify(in.Registros)
+	if len(valid) == 0 {
+		return BatchResult{}, &ErrLoteSinRegistrosValidos{Recibidos: len(in.Registros), Rechazos: rejected}
+	}
 	batch := store.Lote{
 		ID:                s.newID(),
 		Origen:            strings.TrimSpace(in.Origen),
@@ -95,8 +108,14 @@ func (s *BatchService) Receive(ctx context.Context, in BatchInput) (BatchResult,
 			return BatchResult{Detalle: store.LoteDetalle{Lote: nb.Lote, Rechazos: nb.Rechazos}}, nil
 		case errors.As(err, &duplicated):
 			valid, rejected = moveToRejected(valid, rejected, duplicated.Folios)
+			if len(valid) == 0 {
+				return BatchResult{}, &ErrLoteSinRegistrosValidos{Recibidos: len(in.Registros), Rechazos: rejected}
+			}
 		case errors.Is(err, store.ErrClaveIdempotenciaEnUso):
-			res, _, err := s.existing(ctx, in.ClaveIdempotencia, hash)
+			res, encontrado, err := s.existing(ctx, in.ClaveIdempotencia, hash)
+			if err == nil && !encontrado {
+				return BatchResult{}, store.ErrClaveIdempotenciaEnUso
+			}
 			return res, err
 		default:
 			return BatchResult{}, fmt.Errorf("guardando el lote: %w", err)
@@ -119,6 +138,9 @@ func (s *BatchService) existing(ctx context.Context, key, hash string) (BatchRes
 	rejections, err := s.rejections(ctx, batch.ID)
 	if err != nil {
 		return BatchResult{}, true, err
+	}
+	if batch.Aceptados == 0 {
+		return BatchResult{}, true, &ErrLoteSinRegistrosValidos{Recibidos: batch.Recibidos, Rechazos: rejections}
 	}
 	return BatchResult{Detalle: store.LoteDetalle{Lote: batch, Rechazos: rejections}, Repetido: true}, true, nil
 }
