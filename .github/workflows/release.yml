@@ -100,7 +100,7 @@ jobs:
             -t "${MIGRATE_IMG}:${GITHUB_REF_NAME}" .
 
       - name: Escanear imagen api con Trivy y Dockle antes de publicar
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-api:${{ github.ref_name }}
@@ -109,7 +109,7 @@ jobs:
           exit-code: '1'
 
       - name: Escanear imagen migrate con Trivy antes de publicar
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-migrate:${{ github.ref_name }}
@@ -135,7 +135,7 @@ jobs:
           docker push "${MIGRATE_IMG}:${GITHUB_REF_NAME}"
 
       - name: Generar SBOM CycloneDX con Trivy (api)
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-api:${{ github.ref_name }}
@@ -143,7 +143,7 @@ jobs:
           output: sbom-api.cdx.json
 
       - name: Generar SBOM CycloneDX con Trivy (migrate)
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: ${{ env.REGISTRY }}/${{ env.ORG }}/${{ env.SERVICIO }}-migrate:${{ github.ref_name }}
