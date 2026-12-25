@@ -30,7 +30,7 @@ jobs:
       - run: cd apps/api && go mod verify
       - run: pnpm verify
       - run: pnpm codegen && git diff --exit-code
-      - name: contrato compatible con main
+      - name: contrato compatible con main y hito-2
         run: |
           if git cat-file -e origin/main:contracts/openapi.yaml 2>/dev/null; then
             git show origin/main:contracts/openapi.yaml > /tmp/base.yaml
@@ -39,6 +39,10 @@ jobs:
             go run github.com/oasdiff/oasdiff@${OASDIFF_VERSION} breaking /tmp/base.yaml contracts/openapi.yaml --fail-on ERR --err-ignore contracts/oasdiff-excepciones.txt
           else
             echo "origin/main:contracts/openapi.yaml no existe todavía; se omite comparación inicial."
+          fi
+          if git rev-parse --verify --quiet refs/tags/hito-2 >/dev/null; then
+            git show refs/tags/hito-2:contracts/openapi.yaml > /tmp/hito-2.yaml
+            go run github.com/oasdiff/oasdiff@${OASDIFF_VERSION} breaking /tmp/hito-2.yaml contracts/openapi.yaml --fail-on ERR --err-ignore contracts/oasdiff-excepciones.txt
           fi
       - run: pnpm test:e2e:api
       - uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0

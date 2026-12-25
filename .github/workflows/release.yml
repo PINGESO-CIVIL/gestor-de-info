@@ -214,11 +214,16 @@ jobs:
             gh release edit "${GITHUB_REF_NAME}" --notes-file release-notes.md
           fi
 
-          gh release upload "${GITHUB_REF_NAME}" \
-            contracts/openapi.yaml \
-            release-notes.md \
-            sbom-api.cdx.json \
-            sbom-api.cdx.json.sigstore.json \
-            sbom-migrate.cdx.json \
-            sbom-migrate.cdx.json.sigstore.json \
-            --clobber
+          ASSETS=(
+            contracts/openapi.yaml
+            release-notes.md
+            sbom-api.cdx.json
+            sbom-api.cdx.json.sigstore.json
+            sbom-migrate.cdx.json
+            sbom-migrate.cdx.json.sigstore.json
+          )
+          if [[ -f compose.integracion.yaml ]]; then
+            ASSETS+=(compose.integracion.yaml)
+          fi
+
+          gh release upload "${GITHUB_REF_NAME}" "${ASSETS[@]}" --clobber
