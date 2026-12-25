@@ -13,7 +13,7 @@ func setValidEnv(t *testing.T) {
 	t.Setenv("API_ENV", "dev")
 	t.Setenv("API_MOCKS", "false")
 	t.Setenv("DATABASE_URL", "postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable")
-	t.Setenv("AUTH_JWKS_URL", "http://localhost:5101/api/v1/auth/jwks")
+	t.Setenv("AUTH_JWKS_URL", "http://localhost:5161/.well-known/jwks.json")
 	t.Setenv("FRONTEND_URL", "http://localhost:5120")
 	t.Setenv("TZ", "America/Santiago")
 	t.Setenv("LOG_LEVEL", "info")
@@ -34,7 +34,7 @@ func TestLoadValid(t *testing.T) {
 	if cfg.DatabaseURL != "postgres://gestor_user:dev-gestor-password@postgres:5432/gestor_info_db?sslmode=disable" {
 		t.Errorf("DATABASE_URL inesperada: %q", cfg.DatabaseURL)
 	}
-	if cfg.AuthJWKSURL != "http://localhost:5101/api/v1/auth/jwks" {
+	if cfg.AuthJWKSURL != "http://localhost:5161/.well-known/jwks.json" {
 		t.Errorf("AUTH_JWKS_URL inesperada: %q", cfg.AuthJWKSURL)
 	}
 	if cfg.FrontendURL != "http://localhost:5120" {
@@ -121,6 +121,34 @@ func TestLoadRejectsMissingOrInvalidMandatoryVariables(t *testing.T) {
 				t.Setenv("FRONTEND_URL", "")
 			},
 			wantMsg: "FRONTEND_URL",
+		},
+		{
+			name: "AUTH_JWKS_URL con esquema inválido",
+			mutate: func(t *testing.T) {
+				t.Setenv("AUTH_JWKS_URL", "ftp://usuarios-roles-api:8080/.well-known/jwks.json")
+			},
+			wantMsg: "AUTH_JWKS_URL",
+		},
+		{
+			name: "FRONTEND_URL sin host",
+			mutate: func(t *testing.T) {
+				t.Setenv("FRONTEND_URL", "http://")
+			},
+			wantMsg: "FRONTEND_URL",
+		},
+		{
+			name: "IDENTIDAD_URL mal formada",
+			mutate: func(t *testing.T) {
+				t.Setenv("IDENTIDAD_URL", "usuarios-roles-api:8080")
+			},
+			wantMsg: "IDENTIDAD_URL",
+		},
+		{
+			name: "DIGITALIZACION_URL mal formada",
+			mutate: func(t *testing.T) {
+				t.Setenv("DIGITALIZACION_URL", "no-es-url")
+			},
+			wantMsg: "DIGITALIZACION_URL",
 		},
 		{
 			name: "TZ no es America/Santiago",

@@ -51,7 +51,7 @@ services:
       API_PORT: '8080'
       APP_NAME: ${APP_NAME:-MS Gestor de Información}
       DATABASE_URL: postgres://${POSTGRES_USER:?Define POSTGRES_USER}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-gestor_info_db}?sslmode=disable
-      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://localhost:5101/api/v1/auth/jwks}
+      AUTH_JWKS_URL: ${AUTH_JWKS_URL:-http://localhost:5161/.well-known/jwks.json}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5120}
       TZ: America/Santiago
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5120,http://127.0.0.1:5120,http://localhost:3000,http://127.0.0.1:3000}
@@ -59,7 +59,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       DIGITALIZACION_URL: ${DIGITALIZACION_URL:-http://localhost:5151}
-      IDENTIDAD_URL: ${IDENTIDAD_URL:-http://localhost:5101}
+      IDENTIDAD_URL: ${IDENTIDAD_URL:-http://localhost:5161}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SERVICE_ROLE: ${SERVICE_ROLE:-}
       SERVICE_DEPENDS_ON: ${SERVICE_DEPENDS_ON:-}
