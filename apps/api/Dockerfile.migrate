@@ -19,7 +19,7 @@ RUN apk add --no-cache --upgrade \
     libssl3=3.5.10-r0 \
     ssl_client=1.37.0-r33
 WORKDIR /app
-COPY --from=build --chown=nobody:nobody /out/goose /usr/local/bin/goose
-COPY --chown=nobody:nobody apps/api/db/migrations/ /app/db/migrations/
+COPY --from=build --chmod=0555 /out/goose /usr/local/bin/goose
+COPY apps/api/db/migrations/ /app/db/migrations/
 USER nobody:nobody
 CMD ["sh", "-c", "goose -dir /app/db/migrations postgres \"$DATABASE_URL\" up"]
