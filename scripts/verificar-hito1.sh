@@ -31,6 +31,6 @@ curl --fail --silent --show-error -H 'Content-Type: application/json' \
 codigo=$(curl --silent --show-error -o "$temporal/error.json" -w '%{http_code}' \
   -H 'Content-Type: application/json' \
   --data '{"registros":[{"folio":"X","nombre":"X","correo":"x@x.cl"}]}' "$base/api/v1/lotes")
-test "$codigo" = '400'
+[[ "$codigo" == '400' ]]
 jq -e '.code == "invalid_data"' "$temporal/error.json"
 echo 'Hito 1 verificado con datos simulados y PostgreSQL disponible.'

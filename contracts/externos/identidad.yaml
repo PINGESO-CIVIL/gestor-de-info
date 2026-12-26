@@ -1,3 +1,6 @@
+# Contrato de Usuarios y Roles (PINGESO-CIVIL/usuarios-roles)
+# Rama: main (equivalente a release hito-2) · commit c739cbf53fd01990014d5a4ae255b03281fac2f2
+# Copia de contracts/openapi.yaml sin cambios de contenido; solo se agregó este encabezado.
 components:
   schemas:
     AsignacionRoles:
@@ -1268,7 +1271,7 @@ paths:
       x-permiso: roles:administrar
   /api/sesiones:
     post:
-      description: Fija la cookie `sesion` con el JWT y devuelve el usuario. El token no va en el body. Un correo inexistente y una contraseña incorrecta dan el mismo 401. El 403 (cuenta no activa) solo aparece con la contraseña correcta.
+      description: Fija la cookie `sesion` con el JWT y devuelve el usuario. El token no va en el body. Un correo inexistente y una contraseña incorrecta dan el mismo 401. El 403 (cuenta no activa) solo aparece con la contraseña correcta. Después de 5 intentos fallidos con el mismo correo en 15 minutos, ese correo queda bloqueado 15 minutos y responde 429, exista o no.
       operationId: iniciarSesion
       requestBody:
         content:
@@ -1306,6 +1309,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorModel"
           description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ErrorModel"
+          description: Too Many Requests
         "500":
           content:
             application/problem+json:
@@ -1377,7 +1386,7 @@ paths:
       x-permiso: autenticado
   /api/sesiones/actual/contrasena:
     put:
-      description: "Simulado en el Hito 1: valida el formato y no cambia la contraseña."
+      description: Verifica la contraseña actual (422 si no coincide), valida la nueva (de 8 a 72 bytes) y la guarda. Desde ese momento la anterior deja de servir. Si la cuenta ya no está activa responde 401.
       operationId: cambiarContrasena
       requestBody:
         content:
@@ -1409,13 +1418,13 @@ paths:
       security:
         - cookieSesion: []
         - bearer: []
-      summary: Cambia la contraseña del usuario de la sesión (simulado)
+      summary: Cambia la contraseña del usuario de la sesión
       tags:
         - Sesiones
       x-permiso: autenticado
   /api/sesiones/actual/renovacion:
     post:
-      description: "Simulado en el Hito 1: emite un token nuevo con los mismos roles y permisos."
+      description: Vuelve a leer el estado, los roles y los permisos del usuario y emite un token nuevo con ellos. Si la cuenta ya no existe o no está activa responde 401, sin cookie nueva.
       operationId: renovarSesion
       responses:
         "200":
@@ -1444,7 +1453,7 @@ paths:
       security:
         - cookieSesion: []
         - bearer: []
-      summary: Renueva el token de la sesión (simulado)
+      summary: Renueva el token de la sesión
       tags:
         - Sesiones
       x-permiso: autenticado

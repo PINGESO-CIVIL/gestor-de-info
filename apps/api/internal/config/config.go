@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -91,7 +92,7 @@ func Load() (*Config, error) {
 		PostgresPassword: os.Getenv("POSTGRES_PASSWORD"),
 
 		DigitalizacionURL: getEnv("DIGITALIZACION_URL", "http://localhost:5151"),
-		IdentidadURL:      getEnv("IDENTIDAD_URL", "http://localhost:5101"),
+		IdentidadURL:      getEnv("IDENTIDAD_URL", "http://localhost:5161"),
 	}
 
 	cfg.Service = ServiceInfo{
@@ -128,11 +129,17 @@ func (c *Config) validate() error {
 	if strings.TrimSpace(c.DatabaseURL) == "" {
 		errs = append(errs, errors.New("DATABASE_URL es obligatoria"))
 	}
-	if strings.TrimSpace(c.AuthJWKSURL) == "" {
-		errs = append(errs, errors.New("AUTH_JWKS_URL es obligatoria"))
+	if err := validarURLHTTP("AUTH_JWKS_URL", c.AuthJWKSURL); err != nil {
+		errs = append(errs, err)
 	}
-	if strings.TrimSpace(c.FrontendURL) == "" {
-		errs = append(errs, errors.New("FRONTEND_URL es obligatoria"))
+	if err := validarURLHTTP("FRONTEND_URL", c.FrontendURL); err != nil {
+		errs = append(errs, err)
+	}
+	if err := validarURLHTTP("IDENTIDAD_URL", c.IdentidadURL); err != nil {
+		errs = append(errs, err)
+	}
+	if err := validarURLHTTP("DIGITALIZACION_URL", c.DigitalizacionURL); err != nil {
+		errs = append(errs, err)
 	}
 	if c.TZ != "America/Santiago" {
 		errs = append(errs, fmt.Errorf("TZ es obligatoria y debe ser America/Santiago (valor: %q)", c.TZ))
@@ -216,4 +223,16 @@ func contains(list []string, item string) bool {
 		}
 	}
 	return false
+}
+
+func validarURLHTTP(nombre, valor string) error {
+	limpio := strings.TrimSpace(valor)
+	if limpio == "" {
+		return fmt.Errorf("%s es obligatoria", nombre)
+	}
+	u, err := url.Parse(limpio)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("%s debe ser una URL http o https válida (valor: %q)", nombre, valor)
+	}
+	return nil
 }

@@ -16,6 +16,7 @@ Base del microservicio **PT2 (Gestor de Información)** alineada con las reglas 
   - [3. ¿Cómo trabajar en el repositorio?](#3-cómo-trabajar-en-el-repositorio)
   - [4. SonarQube Cloud: Qué hace, cómo funciona y cómo ingresar](#4-sonarqube-cloud-qué-hace-cómo-funciona-y-cómo-ingresar)
 - [Comandos principales (`Makefile`)](#comandos-principales-makefile)
+- [Publicación y consumo del servicio (GHCR, variables y dependencias)](#publicación-y-consumo-del-servicio-ghcr-variables-y-dependencias)
 - [Formato de entrega](#formato-de-entrega)
 - [Escáneres obligatorios: SonarQube y Trivy (`AGENTS.md` sección 7)](#escáneres-obligatorios-sonarqube-y-trivy-agentsmd-sección-7)
   - [Registro de actualizaciones de seguridad del stack (`AGENTS.md` secciones 3, 6 y 7)](#registro-de-actualizaciones-de-seguridad-del-stack-agentsmd-secciones-3-6-y-7)
@@ -249,6 +250,46 @@ Mientras que herramientas como Trivy o `govulncheck` vigilan las dependencias ex
 - `make sqlc`: Ejecuta `sqlc@v1.29.0` sobre `apps/api/db/queries`.
 - `make test`: Ejecuta pruebas y cobertura en `apps/api` y `apps/web`.
 
+## Publicación y consumo del servicio (GHCR, variables y dependencias)
+
+### Imágenes públicas en GitHub Container Registry (GHCR)
+
+Cada release publica dos imágenes públicas en GHCR etiquetadas con el nombre del hito (`hito-2`, `hito-3`) y el SHA corto del commit, además del paquete de microcomponentes en GitHub Packages:
+
+| Artefacto                   | URL / Paquete                                             | Uso                                                                                              |
+| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **Migraciones (`migrate`)** | `ghcr.io/pingeso-civil/gestor-de-info-migrate:<tag>`      | Aplica migraciones Goose sobre PostgreSQL antes de iniciar la API. Debe terminar con código `0`. |
+| **Backend (`api`)**         | `ghcr.io/pingeso-civil/gestor-de-info-api:<tag>`          | Expone la API REST en el puerto interno `8080` (`/healthz`, `/readyz`, `/api/v1/*`).             |
+| **Microcomponentes UI**     | `@pingeso-civil/gestor-de-info-ui` (`npm.pkg.github.com`) | Componentes React autocontenidos para aplicaciones cliente.                                      |
+
+El orden de arranque en cualquier Compose consumidor es siempre `postgres` (healthy) → `gestor-de-info-migrate` (`service_completed_successfully`) → `gestor-de-info-api`.
+
+### Variables de entorno
+
+| Variable               | Obligatoria                          | Ejemplo / Valor                                                | Descripción                                                                                             |
+| ---------------------- | ------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `API_PORT`             | Sí                                   | `8080`                                                         | Puerto HTTP interno del contenedor.                                                                     |
+| `API_ENV`              | Sí                                   | `dev`, `test` o `prod`                                         | Modo de ejecución. En `test` y `prod` exige JWT real; en `prod` oculta `/api/docs` y `/api/v1/mocks/*`. |
+| `DATABASE_URL`         | Sí                                   | `postgres://gestor:pass@gestor-db:5432/gestor?sslmode=disable` | Conexión a la base PostgreSQL exclusiva del servicio.                                                   |
+| `AUTH_JWKS_URL`        | Sí                                   | `http://usuarios-roles-api:8080/.well-known/jwks.json`         | Endpoint JWKS de Usuarios y Roles para validar firmas JWT (`RS256` / `EdDSA`). Validada al arrancar.    |
+| `FRONTEND_URL`         | Sí                                   | `http://localhost:5120`                                        | Origen principal permitido para CORS. Validada al arrancar.                                             |
+| `TZ`                   | Sí                                   | `America/Santiago`                                             | Zona horaria obligatoria del servicio.                                                                  |
+| `IDENTIDAD_URL`        | No (default `http://localhost:5161`) | `http://usuarios-roles-api:8080`                               | URL base del servicio Usuarios y Roles. Validada al arrancar.                                           |
+| `DIGITALIZACION_URL`   | No (default `http://localhost:5151`) | `http://extractor-ocr-api:8080`                                | URL base de referencia del servicio Extractor OCR. Validada al arrancar.                                |
+| `API_MOCKS`            | No (default `false`)                 | `false`                                                        | Solo se permite `true` cuando `API_ENV=dev`.                                                            |
+| `LOG_LEVEL`            | No (default `info`)                  | `debug`, `info`, `warn`, `error`                               | Nivel de logs JSON en `stdout`.                                                                         |
+| `CORS_ALLOWED_ORIGINS` | No                                   | `http://localhost:5120,http://127.0.0.1:5120`                  | Lista adicional de orígenes CORS separados por coma.                                                    |
+
+### Dependencias, consumidores y permisos JWT
+
+| Relación                    | Servicio                                                                | Interacción                                                                                                | Permisos JWT                   |
+| --------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **Proveedor**               | [Usuarios y Roles](https://github.com/PINGESO-CIVIL/usuarios-roles)     | Consulta `GET /.well-known/jwks.json` para validar JWT (cookie `sesion` o header `Authorization: Bearer`). | N/A (endpoint público JWKS)    |
+| **Emisor (upstream)**       | [Extractor OCR](https://github.com/PINGESO-CIVIL/PINGESO-extractor-ocr) | Envía lotes masivos en JSON o CSV a `POST /api/v1/lotes` con `Idempotency-Key`.                            | `lotes:operar`                 |
+| **Consumidor (downstream)** | [Motor de Reportes](https://github.com/PINGESO-CIVIL/reportes)          | Consulta lotes y registros normalizados en `GET /api/v1/lotes` y `GET /api/v1/registros`.                  | `lotes:leer`, `registros:leer` |
+
+Más detalle sobre contratos copiados y versiones exactas en [docs/dependencias.md](docs/dependencias.md).
+
 ## Formato de entrega
 
 Cada hito se entrega como una release de GitHub en el repositorio de la organización, más un issue de entrega con la checklist. Ambos deben estar publicados antes del cierre del hito.
@@ -329,4 +370,4 @@ Para cumplir la convención de `AGENTS.md` sección 9 (_"Dependencias JS: versio
 
 El PR de correcciones HTTP requiere Go `1.26.12` para resolver `GO-2026-7037`, `GO-2026-7039`, `GO-2026-7049`, `GO-2026-7051` y `GO-2026-7052`. Las tres imágenes compilan con `golang:1.26.12-alpine3.24`, fijada por el digest del índice multi-arquitectura; no existe el tag `1.26.12-alpine3.23`.
 
-La dependencia transitiva `github.com/klauspost/compress` queda en `v1.20.2` por `CVE-2026-116591`. El catálogo fija Vite `8.1.7` (`GHSA-p4f5-76q4-ffq7`) y React Router `8.5.1` (`GHSA-2rq8-3rm6-2w8f`, `GHSA-qhgm-jj2j-75wj`, `GHSA-x8j4-g9rr-8j87`). La imagen de migraciones y el seed usan Alpine `3.23.8`. El runtime de migraciones actualiza BusyBox a `1.37.0-r33` y OpenSSL a `3.5.10-r0`, con versiones exactas, por `CVE-2026-140044`, `CVE-2026-38754`, `CVE-2026-107494` y `CVE-2026-124709`. Los umbrales y las reglas de los escáneres se mantienen.
+La dependencia transitiva `github.com/klauspost/compress` queda en `v1.20.2` por `CVE-2026-116591`. El catálogo fija Vite `8.1.7` (`GHSA-p4f5-76q4-ffq7`) y React Router `8.5.1` (`GHSA-2rq8-3rm6-2w8f`, `GHSA-qhgm-jj2j-75wj`, `GHSA-x8j4-g9rr-8j87`). La imagen de migraciones y el seed usan Alpine `3.23.8`. El runtime de migraciones actualiza BusyBox a `1.37.0-r34` y OpenSSL a `3.5.10-r0`, con versiones exactas, por `CVE-2026-140044`, `CVE-2026-38754`, `CVE-2026-107494` y `CVE-2026-124709`. Los umbrales y las reglas de los escáneres se mantienen.

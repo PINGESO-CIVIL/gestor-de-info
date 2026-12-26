@@ -33,7 +33,7 @@ consultar_db() {
 curl --fail --silent --show-error "$base/readyz" | jq -e '.database.connected == true' > /dev/null
 
 codigo=$(enviar "$clave" "$(lote_json "ref-$sufijo")")
-test "$codigo" = '201'
+[[ "$codigo" == '201' ]]
 lote=$(jq -er '.id' "$temporal/respuesta.json")
 jq -e '.recibidos == 3 and .aceptados == 1 and .rechazados == 2' "$temporal/respuesta.json" > /dev/null
 echo "Lote creado en PostgreSQL: 1 aceptado y 2 rechazados"
@@ -45,21 +45,21 @@ curl --fail --silent --show-error "$base/api/v1/lotes/$lote/rechazos" \
 echo "Registro normalizado y rechazos clasificados"
 
 codigo=$(enviar "$clave" "$(lote_json "ref-$sufijo")")
-test "$codigo" = '200'
+[[ "$codigo" == '200' ]]
 jq -e --arg id "$lote" '.id == $id' "$temporal/respuesta.json" > /dev/null
 codigo=$(enviar "$clave" "$(lote_json "otra-ref-$sufijo")")
-test "$codigo" = '409'
+[[ "$codigo" == '409' ]]
 echo "Reintento idempotente y conflicto con otro contenido"
 
 consulta_totales='SELECT (SELECT count(*) FROM lotes), (SELECT count(*) FROM registros), (SELECT count(*) FROM rechazos), (SELECT count(*) FROM auditoria)'
 totales_antes=$(consultar_db "$consulta_totales")
 codigo=$(enviar "$clave-b" "$(lote_json "ref-b-$sufijo")")
-test "$codigo" = '422'
+[[ "$codigo" == '422' ]]
 jq -e '.status == 422 and .code == "no_valid_records" and .details.aceptados == 0 and .details.rechazados == 3 and ([.details.rechazos[].motivos[]] | index("folio_ya_registrado") != null)' "$temporal/respuesta.json" > /dev/null
-test "$(consultar_db "$consulta_totales")" = "$totales_antes"
+[[ "$(consultar_db "$consulta_totales")" == "$totales_antes" ]]
 echo "Folio ya registrado rechazado en un lote posterior"
 
-test "$(consultar_db "SELECT count(*) FROM auditoria WHERE entidad_id = '$lote' AND accion = 'crear_lote'")" = '1'
+[[ "$(consultar_db "SELECT count(*) FROM auditoria WHERE entidad_id = '$lote' AND accion = 'crear_lote'")" == '1' ]]
 echo "Auditoría registrada en PostgreSQL"
 
 docker compose restart backend > /dev/null

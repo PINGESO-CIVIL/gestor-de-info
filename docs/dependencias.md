@@ -4,12 +4,12 @@ PT2 es dueño de sus lotes, registros y rechazos. OCR envía información a PT2 
 
 ## Contratos de proveedores
 
-Las copias se obtuvieron del repositorio público del proveedor el 30 de noviembre de 2026. Se conserva su contenido original.
+Las copias se actualizaron desde la rama `main` (equivalente a las releases `hito-2` / `Hito-2`) de cada repositorio público el 25 de diciembre de 2026. Se conserva su contenido original, agregando únicamente el encabezado de versión.
 
-| Copia                                   | Proveedor                                                               | Commit                                     |
-| --------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
-| `contracts/externos/identidad.yaml`     | [Usuarios y Roles](https://github.com/PINGESO-CIVIL/usuarios-roles)     | `2d5ecccfd0fd27415ffbd4d6dd017ed895d94fd1` |
-| `contracts/externos/extractor-ocr.yaml` | [Extractor OCR](https://github.com/PINGESO-CIVIL/PINGESO-extractor-ocr) | `324c50065a5f7f1f87ad064dd276cd43fb581aaf` |
+| Copia                                   | Proveedor                                                               | Release / Rama    | Commit                                     |
+| --------------------------------------- | ----------------------------------------------------------------------- | ----------------- | ------------------------------------------ |
+| `contracts/externos/identidad.yaml`     | [Usuarios y Roles](https://github.com/PINGESO-CIVIL/usuarios-roles)     | `main` (`hito-2`) | `c739cbf53fd01990014d5a4ae255b03281fac2f2` |
+| `contracts/externos/extractor-ocr.yaml` | [Extractor OCR](https://github.com/PINGESO-CIVIL/PINGESO-extractor-ocr) | `main` (`Hito-2`) | `0835737be676c8ae756911c58508b34bb641f672` |
 
 Usuarios y Roles publica `GET /.well-known/jwks.json` y usa la cookie `sesion`. `AUTH_JWKS_URL` debe apuntar a esa ruta en una dirección accesible desde la API. El cliente Go de esa operación se genera en `apps/api/internal/client/identidad/client.gen.go` mediante `pnpm codegen:externos`. La validación y caché de JWT usa keyfunc.
 
