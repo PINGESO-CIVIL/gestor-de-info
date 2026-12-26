@@ -39,8 +39,13 @@ async function ingresar(correo, contrasena, bloqueado = false) {
 }
 
 function compose(accion, servicio) {
+  const ejecutables = {
+    win32: 'C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe',
+    darwin: '/Applications/Docker.app/Contents/Resources/bin/docker',
+    linux: '/usr/bin/docker',
+  }
   execFileSync(
-    'docker',
+    ejecutables[process.platform],
     [
       'compose',
       '-f',
@@ -58,6 +63,7 @@ function compose(accion, servicio) {
 }
 
 const ruta = api + '/api/v1/lotes'
+await esperarAPI(llamar, web)
 await ingresar('bloqueado@dev.local', 'bloqueado-dev-local', true)
 const lector = await ingresar('usuario@dev.local', 'usuario-dev-local')
 await problema(await llamar(ruta, { token: lector, datos: lote, clave: id }), 403)
@@ -66,7 +72,7 @@ const token = await ingresar('gestor@integracion.invalid', 'gestor-local-test')
 const enviar = () => llamar(ruta, { token, datos: lote, clave: id })
 console.log('Sesiones y permisos verificados')
 
-if (process.argv.includes('--caida')) {
+if (process.argv.includes('--caida') || process.env.INTEGRACION_PROBAR_CAIDA === 'true') {
   assert.equal((await llamar(ruta, { token })).status, 200)
   try {
     compose('stop', 'identidad')

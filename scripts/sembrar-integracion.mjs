@@ -2,8 +2,13 @@
 import { cliente, esperarAPI } from './cliente-integracion.mjs'
 import { randomUUID } from 'node:crypto'
 
-const identidad = 'http://identidad:8080'
-const gestor = 'http://gestor:8080'
+// En CI se repite la siembra desde el host para comprobar que sea reanudable.
+const identidad = process.env.INTEGRACION_IDENTIDAD_PORT
+  ? 'http://127.0.0.1:' + Number(process.env.INTEGRACION_IDENTIDAD_PORT)
+  : 'http://identidad:8080'
+const gestor = process.env.INTEGRACION_API_PORT
+  ? 'http://127.0.0.1:' + Number(process.env.INTEGRACION_API_PORT)
+  : 'http://gestor:8080'
 const traza = randomUUID()
 const permisos = ['lotes:operar', 'lotes:leer', 'registros:leer']
 const nombre = 'gestor_integracion'

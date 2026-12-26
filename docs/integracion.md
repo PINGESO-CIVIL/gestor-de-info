@@ -48,4 +48,6 @@ node scripts/verificar-integracion.mjs --caida
 
 La prueba detiene Identidad, comprueba la caché y reinicia Gestor para probar una consulta sin llaves. Exige 503 al intentar escribir y 200 en `/readyz`. Vuelve a iniciar Identidad en un bloque de recuperación y comprueba que se pueda crear el lote con la misma clave. Consulta los [modos de falla](modos-de-falla.md) para interpretar cada resultado.
 
+El job `calidad` levanta la variante de rama en un proyecto aislado, vuelve a ejecutar la siembra, simula la caída y entrega a SonarCloud el informe LCOV de los tres scripts junto con la cobertura de la web.
+
 Para detener el entorno conservando los datos, ejecuta `docker compose -f compose.integracion.yaml down`.

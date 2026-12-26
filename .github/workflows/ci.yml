@@ -45,6 +45,24 @@ jobs:
             go run github.com/oasdiff/oasdiff@${OASDIFF_VERSION} breaking /tmp/hito-2.yaml contracts/openapi.yaml --fail-on ERR --err-ignore contracts/oasdiff-excepciones.txt
           fi
       - run: pnpm test:e2e:api
+      - name: Verificar integración con Usuarios y Roles y medir cobertura
+        timeout-minutes: 12
+        env:
+          COMPOSE_PROJECT_NAME: gestor-integracion-ci
+          INTEGRACION_API_PORT: '5121'
+          INTEGRACION_IDENTIDAD_PORT: '5161'
+          INTEGRACION_PROBAR_CAIDA: 'true'
+        run: |
+          entorno=(docker compose -f compose.integracion.yaml -f compose.rama.yaml)
+          trap '"${entorno[@]}" down -v' EXIT
+          "${entorno[@]}" up -d --build
+          mkdir -p coverage
+          node --test --test-concurrency=1 --experimental-test-coverage \
+            --test-coverage-include='scripts/*integracion.mjs' \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=coverage/integracion.info \
+            scripts/sembrar-integracion.mjs scripts/verificar-integracion.mjs
+          test -s coverage/integracion.info
       - uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8.4.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
