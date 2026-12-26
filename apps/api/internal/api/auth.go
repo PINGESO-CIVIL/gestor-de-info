@@ -1,10 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
-	"fmt"
-	"log/slog"
+	"io"
+	"mime"
 	"net/http"
 	"strings"
 	"sync"
@@ -12,6 +14,8 @@ import (
 
 	"github.com/MicahParks/jwkset"
 	"github.com/MicahParks/keyfunc/v3"
+	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/client/identidad"
+	"github.com/PINGESO-CIVIL/gestor-de-info/apps/api/internal/service"
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/time/rate"
 )
@@ -79,62 +83,124 @@ type authClaims struct {
 
 // Authenticator valida JWT firmados con EdDSA o RS256 usando JWKS o un jwt.Keyfunc.
 type Authenticator struct {
-	mu      sync.Mutex
-	keyfunc jwt.Keyfunc
-	jwksURL string
+	mu              sync.Mutex
+	keyfunc         jwt.Keyfunc
+	jwksURL         string
+	vigenteHasta    time.Time
+	reintentarDesde time.Time
+	rotaciones      *rate.Limiter
+	actualizando    chan struct{}
 }
 
-// NewJWKSAuthenticator construye un Authenticator respaldado por AUTH_JWKS_URL con caché automático.
-// Si el servicio de identidad aún no está disponible al arrancar, reintenta al autenticar peticiones.
-func NewJWKSAuthenticator(ctx context.Context, jwksURL string) (*Authenticator, error) {
+// La carga es perezosa. El arranque y /readyz no dependen de la disponibilidad del emisor.
+func NewJWKSAuthenticator(_ context.Context, jwksURL string) (*Authenticator, error) {
 	jwksURL = strings.TrimSpace(jwksURL)
 	if jwksURL == "" {
 		return nil, errors.New("AUTH_JWKS_URL es obligatoria para inicializar el validador JWT")
 	}
-	kf, err := nuevoKeyfuncJWKS(ctx, jwksURL)
-	if err != nil {
-		return &Authenticator{jwksURL: jwksURL}, fmt.Errorf("inicializando JWKS desde %s: %w", jwksURL, err)
-	}
-	return &Authenticator{keyfunc: kf, jwksURL: jwksURL}, nil
+	return &Authenticator{jwksURL: jwksURL, rotaciones: rate.NewLimiter(rate.Every(30*time.Second), 1)}, nil
 }
 
-func nuevoKeyfuncJWKS(ctx context.Context, jwksURL string) (jwt.Keyfunc, error) {
-	almacen, err := jwkset.NewStorageFromHTTP(jwksURL, jwkset.HTTPClientStorageOptions{
-		Ctx:                       ctx,
-		HTTPTimeout:               TiempoMaximoJWKS,
-		NoErrorReturnFirstHTTPReq: true,
-		RefreshInterval:           time.Hour,
-		RefreshErrorHandler: func(ctx context.Context, err error) {
-			slog.Default().ErrorContext(ctx, "no se pudo refrescar el JWKS", slog.String("error", err.Error()))
-		},
-	})
+// Solo se envía la traza. El token que originó la consulta aún no está verificado.
+func descargarLlaves(ctx context.Context, url string) (jwt.Keyfunc, error) {
+	req, err := http.NewRequestWithContext(service.WithAuthToken(ctx, ""), http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
-	cliente, err := jwkset.NewHTTPClient(jwkset.HTTPClientOptions{
-		HTTPURLs:          map[string]jwkset.Storage{jwksURL: almacen},
-		RateLimitWaitMax:  TiempoMaximoJWKS,
-		RefreshUnknownKID: rate.NewLimiter(rate.Every(5*time.Minute), 1),
-	})
+	resp, err := service.NewHTTPClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
-	kf, err := keyfunc.New(keyfunc.Options{Ctx: ctx, Storage: cliente})
+	defer resp.Body.Close()
+	tipo, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if resp.StatusCode != http.StatusOK || err != nil || tipo != "application/json" {
+		return nil, ErrIdentidad
+	}
+	const limite = 64 << 10
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limite+1))
+	if err != nil || len(raw) > limite || !llavesValidas(raw) {
+		return nil, ErrIdentidad
+	}
+	kf, err := keyfunc.NewJWKSetJSON(raw)
 	if err != nil {
 		return nil, err
 	}
 	return kf.Keyfunc, nil
 }
 
-func (a *Authenticator) resolverKeyfunc() jwt.Keyfunc {
+func llavesValidas(raw []byte) bool {
+	// El proveedor publica RSA. También se conserva Ed25519, admitido por el DAS.
+	var conjunto struct {
+		Schema string `json:"$schema"`
+		Keys   []struct {
+			identidad.JWK
+			Curva string `json:"crv"`
+			X     string `json:"x"`
+		} `json:"keys"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&conjunto) != nil || len(conjunto.Keys) == 0 {
+		return false
+	}
+	ids := map[string]bool{}
+	for _, k := range conjunto.Keys {
+		rsa := k.Kty.Valid() && k.Alg.Valid() && k.N != "" && k.E != "" && k.X == "" && k.Curva == ""
+		ed := k.Kty == "OKP" && k.Alg == "EdDSA" && k.Curva == "Ed25519" && k.X != "" && k.N == "" && k.E == ""
+		if (!rsa && !ed) || !k.Use.Valid() || strings.TrimSpace(k.Kid) == "" || ids[k.Kid] {
+			return false
+		}
+		ids[k.Kid] = true
+	}
+	return true
+}
+
+func (a *Authenticator) llave(ctx context.Context, token *jwt.Token) (any, error) {
+	kid, ok := token.Header["kid"].(string)
+	if !ok || kid == "" {
+		return nil, ErrUnauthorized
+	}
+	ctx, cancelar := context.WithTimeout(ctx, TiempoMaximoJWKS)
+	defer cancelar()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.keyfunc == nil && a.jwksURL != "" {
-		if kf, err := nuevoKeyfuncJWKS(context.Background(), a.jwksURL); err == nil {
-			a.keyfunc = kf
+	if a.keyfunc != nil && time.Now().Before(a.vigenteHasta) {
+		k, err := a.keyfunc(token)
+		if !errors.Is(err, jwkset.ErrKeyNotFound) {
+			return k, err
+		}
+		if a.actualizando == nil && !a.rotaciones.Allow() {
+			return nil, ErrUnauthorized
 		}
 	}
-	return a.keyfunc
+	if time.Now().Before(a.reintentarDesde) {
+		return nil, ErrIdentidad
+	}
+	if fin := a.actualizando; fin != nil {
+		a.mu.Unlock()
+		select {
+		case <-fin:
+		case <-ctx.Done():
+		}
+		a.mu.Lock()
+		if ctx.Err() != nil || a.keyfunc == nil || time.Now().Before(a.reintentarDesde) {
+			return nil, ErrIdentidad
+		}
+		return a.keyfunc(token)
+	}
+	a.actualizando = make(chan struct{})
+	a.mu.Unlock()
+	kf, err := descargarLlaves(ctx, a.jwksURL)
+	a.mu.Lock()
+	close(a.actualizando)
+	a.actualizando = nil
+	if err != nil {
+		a.reintentarDesde = time.Now().Add(time.Second)
+		return nil, ErrIdentidad
+	}
+	a.keyfunc = kf
+	a.vigenteHasta = time.Now().Add(time.Hour)
+	return kf(token)
 }
 
 // NewKeyfuncAuthenticator construye un Authenticator con un jwt.Keyfunc explícito (útil en pruebas).
@@ -148,24 +214,30 @@ func (a *Authenticator) Authenticate(r *http.Request) (Principal, error) {
 	if a == nil {
 		return Principal{}, ErrUnauthorized
 	}
-	kf := a.resolverKeyfunc()
-	if kf == nil {
-		return Principal{}, ErrUnauthorized
-	}
 	rawToken := extractToken(r)
 	if rawToken == "" {
 		return Principal{}, ErrUnauthorized
 	}
-
-	var claims authClaims
-	token, err := jwt.ParseWithClaims(
-		rawToken,
-		&claims,
-		kf,
+	opciones := []jwt.ParserOption{
 		jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg(), jwt.SigningMethodRS256.Alg()}),
 		jwt.WithExpirationRequired(),
-	)
-	if err != nil || !token.Valid {
+	}
+	var kf jwt.Keyfunc
+	if a.jwksURL != "" {
+		opciones = append(opciones, jwt.WithIssuer("pingeso-identidad"), jwt.WithAudience("pingeso"))
+		kf = func(token *jwt.Token) (any, error) { return a.llave(r.Context(), token) }
+	} else {
+		kf = a.keyfunc
+	}
+	if kf == nil {
+		return Principal{}, ErrUnauthorized
+	}
+	var claims authClaims
+	token, err := jwt.ParseWithClaims(rawToken, &claims, kf, opciones...)
+	if errors.Is(err, ErrIdentidad) {
+		return Principal{}, ErrIdentidad
+	}
+	if err != nil || !token.Valid || strings.TrimSpace(claims.Subject) == "" {
 		return Principal{}, ErrUnauthorized
 	}
 

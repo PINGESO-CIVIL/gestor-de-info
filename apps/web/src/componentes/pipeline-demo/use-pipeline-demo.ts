@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import exampleBatch from './lote-ocr.json'
 import {
   evaluateBatchRecords,
@@ -14,8 +14,11 @@ export function usePipelineDemo(apiBaseUrl = '') {
   const [result, setResult] = useState<BatchProcessSummary | null>(null)
   const [error, setError] = useState<string>('')
   const [syncedBatchId, setSyncedBatchId] = useState<string | null>(null)
+  const envio = useRef<{ contenido: string; clave: string } | null>(null)
+  const revision = useRef(0)
 
   function resetResult() {
+    revision.current++
     setResult(null)
     setError('')
     setSyncedBatchId(null)
@@ -58,20 +61,29 @@ export function usePipelineDemo(apiBaseUrl = '') {
       setError('El lote no contiene registros válidos. No se envió ningún registro.')
       return
     }
-    if (entries.length > 0) {
-      void submitBatchToApi(apiBaseUrl, {
+    const actual = revision.current
+    const contenido = JSON.stringify(entries)
+    if (envio.current?.contenido !== contenido) {
+      envio.current = { contenido, clave: crypto.randomUUID() }
+    }
+    void submitBatchToApi(
+      apiBaseUrl,
+      {
         origen: 'Extractor OCR',
         referencia_externa: 'ui-demo',
         registros: entries,
+      },
+      envio.current.clave
+    )
+      .then((detail) => {
+        if (actual !== revision.current) return
+        setSyncedBatchId(detail.id)
       })
-        .then((detail) => {
-          setSyncedBatchId(detail.id)
-        })
-        .catch((fallo: unknown) => {
-          setSyncedBatchId(null)
-          setError(fallo instanceof Error ? fallo.message : 'No se pudo enviar el lote.')
-        })
-    }
+      .catch((fallo: unknown) => {
+        if (actual !== revision.current) return
+        setSyncedBatchId(null)
+        setError(fallo instanceof Error ? fallo.message : 'No se pudo enviar el lote.')
+      })
   }
 
   return {

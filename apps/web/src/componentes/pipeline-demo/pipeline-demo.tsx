@@ -21,10 +21,8 @@ export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProp
   } = usePipelineDemo(apiBaseUrl)
   const canOperate =
     !permisos ||
-    permisos.length === 0 ||
     permisos.includes('lotes:operar') ||
-    permisos.includes('lotes:administrar') ||
-    permisos.includes('lotes:crear')
+    permisos.includes('lotes:administrar')
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -41,11 +39,11 @@ export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProp
       data-usuario={usuario ?? 'anonimo'}
     >
       <header>
-        <span className="demo-label">PT2 · Datos simulados</span>
+        <span className="demo-label">PT2 · Recepción de lotes</span>
         <h2 id="titulo-prueba">Prueba el pipeline de información</h2>
         <p>
-          Procesa un lote simulado del extractor OCR y revisa qué registros quedarían
-          listos para importar.
+          Revisa los registros del ejemplo o pega tu propio JSON. Al procesar, se envían
+          los registros válidos a la API.
         </p>
       </header>
 
@@ -65,13 +63,16 @@ export function PipelineDemo({ apiBaseUrl, usuario, permisos }: PipelineDemoProp
           onChange={(e) => handleInputChange(e.target.value)}
         />
         <div className="demo-actions">
-          <BotonAccion variante="run" type="submit">
+          <BotonAccion variante="run" type="submit" disabled={!canOperate}>
             Procesar lote
           </BotonAccion>
           <BotonAccion variante="reset" type="button" onClick={loadExample}>
             Restaurar ejemplo
           </BotonAccion>
         </div>
+        {!canOperate && (
+          <p role="status">Tu cuenta no tiene permiso para cargar lotes.</p>
+        )}
         {error ? (
           <p className="batch-error" role="alert">
             {error}

@@ -22,12 +22,12 @@ function healthResponse(connected: boolean) {
 
 afterEach(() => vi.unstubAllGlobals())
 
-function renderPanel() {
+function renderPanel(sesionReal = false) {
   const panel = document.createElement('div')
   document.body.appendChild(panel)
   const root = createRoot(panel)
   act(() => {
-    root.render(createElement(App))
+    root.render(createElement(App, { sesionReal }))
   })
   onTestFinished(() => {
     act(() => {
@@ -37,6 +37,82 @@ function renderPanel() {
   })
   return panel
 }
+
+const sesion = {
+  correo: 'gestor@example.com',
+  expira_en: new Date(Date.now() + 900000).toISOString(),
+  permisos: ['lotes:operar'],
+}
+
+it('inicia sesión, conserva la clave al reenviar y termina la sesión', async () => {
+  const claves: string[] = []
+  const cliente = vi.fn(async (url: string, opciones: RequestInit) => {
+    if (url === '/api/sesiones') return Response.json(sesion)
+    if (url === '/api/sesiones/actual') {
+      return new Response(null, { status: opciones.method === 'DELETE' ? 204 : 401 })
+    }
+    if (url === '/api/health') return healthResponse(true)
+    claves.push(new Headers(opciones.headers).get('Idempotency-Key') ?? '')
+    if (claves.length === 1) throw new Error('Sin conexión')
+    return Response.json({ id: 'mismo-lote', aceptados: 2 })
+  })
+  vi.stubGlobal('fetch', cliente)
+  const panel = renderPanel(true)
+  await vi.waitFor(() => expect(panel.textContent).toContain('Ingresar'))
+  const form = panel.querySelector('form')!
+  form.querySelector<HTMLInputElement>('#correo')!.value = sesion.correo
+  form.querySelector<HTMLInputElement>('#contrasena')!.value = 'ejemplo'
+  act(() => form.querySelector('button')!.click())
+  await vi.waitFor(() => expect(panel.textContent).toContain(sesion.correo))
+  const enviar = panel.querySelector<HTMLButtonElement>('#prueba-pipeline button')!
+  act(() => enviar.click())
+  await vi.waitFor(() => expect(panel.textContent).toContain('Sin conexión'))
+  act(() => enviar.click())
+  await vi.waitFor(() => expect(panel.textContent).toContain('mismo-lote'))
+  expect(claves[0]).toBeTruthy()
+  expect(claves[1]).toBe(claves[0])
+  act(() => panel.querySelector<HTMLButtonElement>('.sesion-actual button')!.click())
+  await vi.waitFor(() => expect(panel.textContent).toContain('Ingresar'))
+})
+
+it('no permite cargar lotes cuando la sesión no tiene permisos', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      url === '/api/health'
+        ? healthResponse(true)
+        : Response.json({ ...sesion, permisos: null })
+    )
+  )
+  const panel = renderPanel(true)
+  await vi.waitFor(() => expect(panel.textContent).toContain('no tiene permiso'))
+  expect(
+    panel.querySelector<HTMLButtonElement>('#prueba-pipeline button')!.disabled
+  ).toBe(true)
+})
+
+it('descarta una sesión inválida y comunica el rechazo HTTP de Identidad', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ ...sesion, permisos: [15] }))
+      .mockResolvedValueOnce(
+        Response.json({ detail: 'Cuenta bloqueada' }, { status: 403 })
+      )
+  )
+  const panel = renderPanel(true)
+  await vi.waitFor(() => expect(panel.textContent).toContain('No se pudo recuperar'))
+  act(() => {
+    panel
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  await vi.waitFor(() =>
+    expect(panel.textContent).toContain('Cuenta bloqueada (HTTP 403)')
+  )
+  expect(panel.querySelector('#prueba-pipeline')).toBeNull()
+})
 
 it('consulta la API y muestra la recuperación de PostgreSQL al revisar el estado', async () => {
   const fetchMock = vi

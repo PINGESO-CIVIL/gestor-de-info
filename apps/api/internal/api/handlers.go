@@ -434,7 +434,7 @@ func NewRouter(opts Options, deps Dependencies) http.Handler {
 		}
 		principal, err := opts.Authenticator.Authenticate(r)
 		if err != nil {
-			RespondError(w, r, ErrUnauthorized)
+			RespondError(w, r, err)
 			return r, false
 		}
 		if !principal.HasPermission(requiredPerm) {

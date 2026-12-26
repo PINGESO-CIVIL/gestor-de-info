@@ -107,6 +107,13 @@ func (s *BatchService) Receive(ctx context.Context, in BatchInput) (BatchResult,
 		case err == nil:
 			return BatchResult{Detalle: store.LoteDetalle{Lote: nb.Lote, Rechazos: nb.Rechazos}}, nil
 		case errors.As(err, &duplicated):
+			// Otra transacción pudo confirmar esta misma clave entre la consulta
+			// inicial y el control de folios. El replay tiene prioridad sobre el 422.
+			if in.ClaveIdempotencia != "" {
+				if res, found, err := s.existing(ctx, in.ClaveIdempotencia, hash); found || err != nil {
+					return res, err
+				}
+			}
 			valid, rejected = moveToRejected(valid, rejected, duplicated.Folios)
 			if len(valid) == 0 {
 				return BatchResult{}, &ErrLoteSinRegistrosValidos{Recibidos: len(in.Registros), Rechazos: rejected}

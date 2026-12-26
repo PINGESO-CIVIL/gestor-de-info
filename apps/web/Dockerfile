@@ -7,6 +7,7 @@ COPY apps/web/package.json ./apps/web/package.json
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY apps/web/ ./apps/web/
+ARG VITE_SESION_REAL=false
 RUN pnpm --filter @pingeso-civil/gestor-de-info-ui build
 
 FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24@sha256:331a6c8bb44067c328e5bf9b1dece056b1583432ece8f14fd160166c12fc98ef AS build-server

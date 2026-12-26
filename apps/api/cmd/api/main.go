@@ -105,10 +105,7 @@ func run() error {
 		var authErr error
 		authenticator, authErr = api.NewJWKSAuthenticator(ctx, cfg.AuthJWKSURL)
 		if authErr != nil {
-			logger.Warn("JWKS no disponible al iniciar; las peticiones protegidas requerirán JWKS activo cuando RequireAuth esté habilitado",
-				slog.String("jwks_url", cfg.AuthJWKSURL),
-				slog.String("error", authErr.Error()),
-			)
+			return fmt.Errorf("configurando el validador de sesión: %w", authErr)
 		}
 	}
 

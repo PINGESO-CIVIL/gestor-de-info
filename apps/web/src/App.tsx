@@ -1,10 +1,15 @@
 import { PipelineFeature } from './features/pipeline/PipelineFeature'
+import { SesionIntegrada } from './features/sesion/SesionIntegrada'
 
 export interface AppProps {
   apiBaseUrl?: string
+  sesionReal?: boolean
 }
 
-export function App({ apiBaseUrl = '' }: AppProps = {}) {
+export function App({
+  apiBaseUrl = '',
+  sesionReal = import.meta.env.VITE_SESION_REAL === 'true',
+}: AppProps) {
   const cleanBaseUrl = apiBaseUrl.replace(/\/$/, '')
 
   return (
@@ -35,18 +40,22 @@ export function App({ apiBaseUrl = '' }: AppProps = {}) {
           <div className="header-actions">
             <div className="env-tag">
               <span className="pulse-dot" />
-              <span>Vite + React 19</span>
+              <span>{sesionReal ? 'Entorno integrado' : 'Vite + React 19'}</span>
             </div>
           </div>
         </div>
       </header>
 
       <main className="main-content">
-        <PipelineFeature
-          apiBaseUrl={cleanBaseUrl}
-          usuario="desarrollador-local"
-          permisos={['lotes:operar', 'lotes:leer', 'registros:leer']}
-        />
+        {sesionReal ? (
+          <SesionIntegrada />
+        ) : (
+          <PipelineFeature
+            apiBaseUrl={cleanBaseUrl}
+            usuario="desarrollador-local"
+            permisos={['lotes:operar', 'lotes:leer', 'registros:leer']}
+          />
+        )}
       </main>
 
       <footer

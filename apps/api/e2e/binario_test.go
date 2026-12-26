@@ -223,7 +223,7 @@ func servidorJWKS(t *testing.T) (string, func(sub string, permisos []string) str
 
 	firmar := func(sub string, permisos []string) string {
 		tok := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-			"sub": sub, "permisos": permisos,
+			"sub": sub, "permisos": permisos, "iss": "pingeso-identidad", "aud": "pingeso",
 			"iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(),
 		})
 		tok.Header["kid"] = kidE2E

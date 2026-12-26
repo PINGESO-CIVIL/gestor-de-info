@@ -264,6 +264,29 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
+.acceso {
+  width: min(100%, 28rem);
+  margin: 2rem auto;
+}
+
+.acceso input {
+  background: var(--bg-primary);
+  color: var(--text-main);
+  border: 1px solid var(--border-highlight);
+  border-radius: 0.55rem;
+  padding: 0.7rem;
+  width: 100%;
+}
+
+.sesion-actual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
 .pipeline-demo {
   display: grid;
   gap: 1rem;

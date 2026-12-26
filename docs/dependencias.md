@@ -27,4 +27,4 @@ La instalación aislada `go install ...@v3.24.1` indicada por la plantilla usa d
 
 `API_MOCKS=true` con `API_ENV=dev` usa un store en memoria y un lote inicial con folios `DEMO-*`. Permite recorrer las operaciones del contrato mientras identidad y OCR se desarrollan en paralelo. PostgreSQL sigue determinando el resultado de `/readyz`.
 
-La app también permite activar los handlers MSW con `?mocks=true` para probar los microcomponentes aislados. Sus respuestas son ejemplos fijos del contrato. Para la demostración completa y con estado de los lotes se usa la API de Compose.
+Los handlers MSW se usan en pruebas aisladas. En el [entorno integrado](integracion.md), la web inicia sesión con Usuarios y Roles, recupera los permisos de la cuenta y envía los lotes a Gestor con la cookie de sesión y una clave de idempotencia.
