@@ -14,11 +14,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM alpine:3.23.8@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 LABEL org.opencontainers.image.source="https://github.com/PINGESO-CIVIL/gestor-de-info"
 RUN apk add --no-cache --upgrade \
-    busybox=1.37.0-r33 \
-    busybox-binsh=1.37.0-r33 \
+    busybox=1.37.0-r34 \
+    busybox-binsh=1.37.0-r34 \
     libcrypto3=3.5.10-r0 \
     libssl3=3.5.10-r0 \
-    ssl_client=1.37.0-r33
+    ssl_client=1.37.0-r34
 WORKDIR /app
 COPY --from=build --chmod=0555 /out/goose /usr/local/bin/goose
 COPY apps/api/db/migrations/ /app/db/migrations/

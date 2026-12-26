@@ -191,7 +191,7 @@ ENTRYPOINT ["/app/servicio"]
 
 Goose v3.24.1 se instala con `go install github.com/pressly/goose/v3/cmd/goose@v3.24.1` para que use su propio `go.mod`. La imagen final es `alpine:3.23.8` (digest fijado en el Hito 0) con `goose`, `river-migrate` (si el servicio usa River) y `db/migrations/`. No contiene Go ni necesita internet. Comando: `goose -dir /app/db/migrations postgres "$DATABASE_URL" up`.
 
-El build de migraciones aplica los parches del repositorio Alpine 3.23 con versiones exactas: `busybox`, `busybox-binsh` y `ssl_client` `1.37.0-r33`; `libcrypto3` y `libssl3` `3.5.10-r0`. El tag base `3.23.8` todavía contiene las versiones vulnerables anteriores.
+El build de migraciones aplica los parches del repositorio Alpine 3.23 con versiones exactas: `busybox`, `busybox-binsh` y `ssl_client` `1.37.0-r34`; `libcrypto3` y `libssl3` `3.5.10-r0`. El tag base `3.23.8` todavía contiene las versiones vulnerables anteriores.
 
 ### Web (`apps/web/Dockerfile`)
 
