@@ -1,0 +1,142 @@
+name: gestor-info-integracion
+
+x-postgres: &postgres
+  image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+  healthcheck:
+    test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+x-node: &node
+  image: node:22.22.0-alpine3.23@sha256:e4bf2a82ad0a4037d28035ae71529873c069b13eb0455466ae0bc13363826e34
+  user: '65532:65532'
+  read_only: true
+  restart: 'no'
+
+services:
+  identidad-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: identidad
+      POSTGRES_DB: identidad
+      POSTGRES_PASSWORD: ${INTEGRACION_IDENTIDAD_DB:-identidad-local-test}
+    networks: [datos-identidad]
+    volumes: [datos-identidad:/var/lib/postgresql/data]
+
+  identidad-migrate:
+    image: ghcr.io/pingeso-civil/usuarios-roles-migrate:7ff3f26@sha256:fb1239d96d27a15bda4c9ccb13ade0a356d52e68ee0afe1373102842373fde61
+    environment:
+      DATABASE_URL: &db-identidad postgres://identidad:${INTEGRACION_IDENTIDAD_DB:-identidad-local-test}@identidad-db:5432/identidad?sslmode=disable
+    depends_on:
+      identidad-db: { condition: service_healthy }
+    networks: [datos-identidad]
+
+  # Únicamente Identidad recibe la llave. Se conserva al reiniciar el proyecto.
+  llave-identidad:
+    <<: *node
+    network_mode: none
+    volumes: [firma-identidad:/tmp]
+    command:
+      - node
+      - -e
+      - |
+        const fs = require('node:fs')
+        const archivo = '/tmp/identidad.pem'
+        if (!fs.existsSync(archivo)) {
+          const { privateKey } = require('node:crypto').generateKeyPairSync('rsa', { modulusLength: 2048 })
+          fs.writeFileSync(archivo + '.tmp', privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 })
+          fs.renameSync(archivo + '.tmp', archivo)
+        }
+
+  identidad:
+    image: ghcr.io/pingeso-civil/usuarios-roles-api:7ff3f26@sha256:579c937f90854de09d955eb95f90cbfba8950f65cccf660ebfd39218cf9ec694
+    environment:
+      API_ENV: test
+      API_PORT: '8080'
+      DATABASE_URL: *db-identidad
+      FRONTEND_URL: &web http://localhost:${INTEGRACION_WEB_PORT:-5120}
+      ORIGENES_PERMITIDOS: &origen http://127.0.0.1:${INTEGRACION_WEB_PORT:-5120}
+      TZ: America/Santiago
+      JWT_EMISOR: pingeso-identidad
+      JWT_AUDIENCIA: pingeso
+      JWT_TTL: 15m
+      JWT_LLAVE_PRIVADA_ARCHIVO: /run/firma/identidad.pem
+    volumes: [firma-identidad:/run/firma:ro]
+    ports: ['127.0.0.1:${INTEGRACION_IDENTIDAD_PORT:-5161}:8080']
+    depends_on:
+      llave-identidad: { condition: service_completed_successfully }
+      identidad-migrate: { condition: service_completed_successfully }
+    networks: [datos-identidad, servicios]
+
+  gestor-db:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: gestor
+      POSTGRES_DB: gestor
+      POSTGRES_PASSWORD: ${INTEGRACION_GESTOR_DB:-gestor-local-test}
+    networks: [datos-gestor]
+    volumes: [datos-gestor:/var/lib/postgresql/data]
+
+  gestor-migrate:
+    image: ghcr.io/pingeso-civil/gestor-de-info-migrate:${GESTOR_VERSION:-hito-2@sha256:6f7313df64739ca5c3b3f92f835a0fe362994c119b64bbc02a41900d948a4628}
+    environment:
+      DATABASE_URL: &db-gestor postgres://gestor:${INTEGRACION_GESTOR_DB:-gestor-local-test}@gestor-db:5432/gestor?sslmode=disable
+    depends_on:
+      gestor-db: { condition: service_healthy }
+    networks: [datos-gestor]
+
+  gestor:
+    image: ghcr.io/pingeso-civil/gestor-de-info-api:${GESTOR_VERSION:-hito-2@sha256:41af05b38cfde067912700a254e48173a4dadccabc695d7c4b6fbf85acd29e56}
+    environment:
+      API_ENV: test
+      API_MOCKS: 'false'
+      API_PORT: '8080'
+      DATABASE_URL: *db-gestor
+      POSTGRES_DB: gestor
+      FRONTEND_URL: *web
+      CORS_ALLOWED_ORIGINS: *origen
+      TZ: America/Santiago
+      IDENTIDAD_URL: &identidad http://identidad:8080
+      AUTH_JWKS_URL: http://identidad:8080/.well-known/jwks.json
+      SERVICE_DEPENDS_ON: Usuarios y Roles
+      SERVICE_CONSUMERS: Extractor OCR,Motor de Reportes
+    ports: ['127.0.0.1:${INTEGRACION_API_PORT:-5121}:8080']
+    depends_on:
+      gestor-migrate: { condition: service_completed_successfully }
+      identidad: { condition: service_started }
+    networks: [datos-gestor, servicios]
+
+  siembra:
+    <<: *node
+    volumes:
+      - ./scripts/sembrar-integracion.mjs:/sembrar.mjs:ro
+      - ./scripts/cliente-integracion.mjs:/cliente-integracion.mjs:ro
+    command: ['node', '/sembrar.mjs']
+    depends_on:
+      gestor: { condition: service_started }
+    networks: [servicios]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_SESION_REAL: 'true'
+    environment:
+      BACKEND_URL: http://gestor:8080
+      IDENTIDAD_URL: *identidad
+    ports: ['127.0.0.1:${INTEGRACION_WEB_PORT:-5120}:8080']
+    depends_on:
+      siembra: { condition: service_completed_successfully }
+    networks: [servicios]
+
+volumes:
+  datos-gestor:
+  datos-identidad:
+  firma-identidad:
+
+networks:
+  servicios:
+  datos-identidad: { internal: true }
+  datos-gestor: { internal: true }

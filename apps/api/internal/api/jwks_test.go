@@ -29,10 +29,11 @@ func TestJWKSRespetaElTiempoMaximo(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/lotes", nil)
-	req.Header.Set("Authorization", "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6Im90cmEifQ.e30.firma")
+	_, firmar := llavesPrueba(t)
+	req.Header.Set("Authorization", firmar("otra", "pingeso-identidad", "pingeso"))
 	inicio = time.Now()
-	if _, err := auth.Authenticate(req); err == nil {
-		t.Fatal("un token sin llaves disponibles debe rechazarse")
+	if _, err := auth.Authenticate(req); err != ErrIdentidad {
+		t.Fatalf("se esperaba indisponibilidad del emisor, se obtuvo %v", err)
 	}
 	if transcurrido := time.Since(inicio); transcurrido > TiempoMaximoJWKS+2*time.Second {
 		t.Fatalf("la autenticación tardó %s, el máximo es %s", transcurrido, TiempoMaximoJWKS)

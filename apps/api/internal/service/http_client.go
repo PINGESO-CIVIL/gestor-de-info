@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -21,6 +22,8 @@ func NewHTTPClient() *http.Client {
 	return &http.Client{
 		Timeout:   DefaultHTTPTimeout,
 		Transport: &propagatingTransport{base: http.DefaultTransport},
+		// Nunca reenviar credenciales de la petición a una redirección.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }
 
@@ -36,7 +39,32 @@ func (t *propagatingTransport) RoundTrip(req *http.Request) (*http.Response, err
 	if token := AuthTokenFromContext(req.Context()); token != "" && clone.Header.Get("Authorization") == "" {
 		clone.Header.Set("Authorization", token)
 	}
-	return t.base.RoundTrip(clone)
+	// Solo lecturas sin cuerpo. El timeout del cliente abarca todos los intentos.
+	lectura := (clone.Method == http.MethodGet || clone.Method == http.MethodHead) && clone.Body == nil
+	for intento := 1; ; intento++ {
+		inicio := time.Now()
+		resp, err := t.base.RoundTrip(clone.Clone(req.Context()))
+		estado := 0
+		if resp != nil {
+			estado = resp.StatusCode
+		}
+		slog.InfoContext(req.Context(), "llamada saliente",
+			"servicio_destino", clone.URL.Hostname(), "ruta", clone.URL.Path,
+			"request_id", clone.Header.Get("X-Request-Id"), "estado", estado,
+			"duracion_ms", time.Since(inicio).Milliseconds(), "intento", intento)
+		transitorio := err != nil || estado == 502 || estado == 503 || estado == 504
+		if !lectura || !transitorio || intento == 3 {
+			return resp, err
+		}
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		select {
+		case <-req.Context().Done():
+			return nil, req.Context().Err()
+		case <-time.After(time.Duration(intento) * 100 * time.Millisecond):
+		}
+	}
 }
 
 func WithRequestID(ctx context.Context, id string) context.Context {

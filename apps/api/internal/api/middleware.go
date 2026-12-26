@@ -73,6 +73,7 @@ var (
 	ErrLoteRechazado        = &AppError{Status: http.StatusUnprocessableEntity, Code: "no_valid_records", Message: "El lote no contiene registros válidos y no se creó un lote nuevo"}
 	ErrInternal             = &AppError{Status: http.StatusInternalServerError, Code: "internal_error", Message: "Ocurrió un error interno"}
 	ErrUnavailable          = &AppError{Status: http.StatusServiceUnavailable, Code: "service_unavailable", Message: "El servicio no está disponible temporalmente"}
+	ErrIdentidad            = &AppError{Status: http.StatusServiceUnavailable, Code: "identity_unavailable", Message: "No se pudo verificar la sesión con Usuarios y Roles. Inténtalo de nuevo."}
 )
 
 func normalizarError(err error) *AppError {
@@ -118,9 +119,7 @@ func RequestIDMiddleware(next http.Handler) http.Handler {
 		}
 		w.Header().Set(RequestIDHeader, id)
 		ctx := service.WithRequestID(r.Context(), id)
-		if auth := strings.TrimSpace(r.Header.Get("Authorization")); auth != "" {
-			ctx = service.WithAuthToken(ctx, auth)
-		} else if tok := extractToken(r); tok != "" {
+		if tok := extractToken(r); tok != "" {
 			ctx = service.WithAuthToken(ctx, "Bearer "+tok)
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))

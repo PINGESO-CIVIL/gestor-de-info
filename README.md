@@ -1,5 +1,7 @@
 # Pipeline de Información · Grupo 2 · PINGESO
 
+**Hito 3.** Para usar la sesión real de Usuarios y Roles ejecuta `docker compose -f compose.integracion.yaml up -d` y abre [el frontend](http://localhost:5120). La [guía de integración](docs/integracion.md) incluye las cuentas de prueba, las imágenes publicadas, la variante para probar una rama y el ensayo de caída del proveedor.
+
 El servicio se inicia con `docker compose up -d --build`. El frontend está en `http://localhost:5120` y Swagger en `http://localhost:5121/api/docs`. Por defecto usa `API_MOCKS=false`, así que los lotes se guardan en PostgreSQL. La demostración del Hito 1 se activa con `API_MOCKS=true`.
 
 Las guías de entrega del [Hito 1](docs/entrega-hito-1.md) y del [Hito 2](docs/entrega-hito-2.md) contienen los comandos de comprobación, la evidencia y los pasos de release. Las [dependencias](docs/dependencias.md) incluyen los contratos reales copiados de identidad y OCR.

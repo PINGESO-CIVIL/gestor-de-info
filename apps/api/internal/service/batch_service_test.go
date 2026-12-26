@@ -201,6 +201,25 @@ func TestLoteSinRegistrosValidosNoSeGuarda(t *testing.T) {
 
 type almacenConColisionSinResultado struct{ *store.MemoryBatchStore }
 
+type almacenConConfirmacionConcurrente struct{ *store.MemoryBatchStore }
+
+func (s almacenConConfirmacionConcurrente) Create(ctx context.Context, lote store.NuevoLote) error {
+	// Otro envío de la misma clave confirma antes de verificar los folios.
+	if err := s.MemoryBatchStore.Create(ctx, lote); err != nil {
+		return err
+	}
+	return &store.ErrFoliosDuplicados{Folios: []string{lote.Registros[0].Folio}}
+}
+
+func TestReenvioConcurrenteRecuperaLoteConfirmado(t *testing.T) {
+	st := almacenConConfirmacionConcurrente{store.NewMemoryBatchStore()}
+	entrada := BatchInput{ClaveIdempotencia: "paralela", Registros: []store.RegistroEntrada{{Folio: "PT2", Nombre: "Ana", Correo: "ana@example.com"}}}
+	resultado, err := NewBatchService(st).Receive(t.Context(), entrada)
+	if err != nil || !resultado.Repetido || resultado.Detalle.Aceptados != 1 || len(st.EventosAuditoria()) != 1 {
+		t.Fatalf("se esperaba una sola confirmación: %+v %v", resultado, err)
+	}
+}
+
 func (s almacenConColisionSinResultado) Create(context.Context, store.NuevoLote) error {
 	return store.ErrClaveIdempotenciaEnUso
 }

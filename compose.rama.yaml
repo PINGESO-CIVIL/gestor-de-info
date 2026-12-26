@@ -1,0 +1,14 @@
+# Prueba local antes de que GHCR tenga las imágenes del commit.
+services:
+  gestor:
+    image: gestor-integracion-api:rama
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+  gestor-migrate:
+    image: gestor-integracion-migrate:rama
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.migrate
